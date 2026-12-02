@@ -112,7 +112,9 @@ it('people table sends server sorting/filtering/pagination and persists column c
   expect(
     JSON.parse(localStorage.getItem('hikari.columns.0.Участники') || '{}').is_itmo_student,
   ).toBe(false)
-  await user.click(screen.getByRole('button', { name: 'Поднять колонку Посещения' }))
+  const visitsHandle = screen.getByRole('button', { name: 'Переместить колонку Посещения' })
+  visitsHandle.focus()
+  await user.keyboard('{ArrowUp}')
   expect(screen.getAllByRole('columnheader')[0].textContent).toContain('Посещения')
   expect(JSON.parse(localStorage.getItem('hikari.columns.0.Участники.order') || '[]')[1]).toBe(
     'visits',

@@ -5,10 +5,11 @@
 }
 .column-option label {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.columns-popover .column-option .icon-button {
-  width: 28px;
-  height: 28px;
+.columns-popover input[type='checkbox'] {
+  flex: 0 0 16px;
 }
 .columns-popover {
   min-width: 290px;

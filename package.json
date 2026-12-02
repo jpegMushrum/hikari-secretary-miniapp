@@ -1,10 +1,10 @@
 {
   "name": "hikari-secretary-miniapp",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "hikariRelease": {
     "date": "2026-12-02",
     "bot": "1.1.0",
-    "backend": "0.6.2"
+    "backend": "0.6.3"
   },
   "private": true,
   "type": "module",

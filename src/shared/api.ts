@@ -184,6 +184,7 @@ export type MessageEntity = {
   type: string
   offset: number
   length: number
+  custom_emoji_id?: string
   url?: string
   user?: { id: number }
 }

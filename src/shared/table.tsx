@@ -213,7 +213,6 @@ export function DataTable<T>({
     }
   })
   const normalizedOrder = [...new Set([...order.filter((id) => ids.includes(id)), ...ids])]
-  const [dragged, setDragged] = useState<string | null>(null)
   const move = (from: string, to: string) => {
     const next = [...normalizedOrder],
       source = next.indexOf(from),
@@ -267,24 +266,8 @@ export function DataTable<T>({
         </span>
         <ColumnMenu>
           {columnSettings}
-          {table.getAllLeafColumns().map((c, index, all) => (
-            <div
-              className="column-option"
-              data-reorder-id={c.id}
-              key={c.id}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData('text/plain', c.id)
-                setDragged(c.id)
-              }}
-              onDragEnd={() => setDragged(null)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault()
-                if (dragged) move(dragged, c.id)
-                setDragged(null)
-              }}
-            >
+          {table.getAllLeafColumns().map((c) => (
+            <div className="column-option" data-reorder-id={c.id} key={c.id}>
               <label>
                 <input
                   type="checkbox"
@@ -300,22 +283,6 @@ export function DataTable<T>({
                 items={normalizedOrder}
                 move={move}
               />
-              <button
-                className="icon-button"
-                aria-label={'Поднять колонку ' + c.columnDef.header}
-                disabled={index === 0}
-                onClick={() => move(c.id, all[index - 1].id)}
-              >
-                <ArrowUp size={14} />
-              </button>
-              <button
-                className="icon-button"
-                aria-label={'Опустить колонку ' + c.columnDef.header}
-                disabled={index === all.length - 1}
-                onClick={() => move(c.id, all[index + 1].id)}
-              >
-                <ArrowDown size={14} />
-              </button>
             </div>
           ))}
           <button

@@ -1,7 +1,9 @@
-import { type ReactNode } from 'react'
+import { Fragment, type ReactNode, useState } from 'react'
 import { type Publication, type MessageEntity } from '../../shared/api'
 import { ProtectedImage } from '../../shared/ProtectedImage'
 import { TelegramMentions } from '../../shared/TelegramLink'
+import { CustomEmoji, PreviewMediaContext } from './CustomEmoji'
+import './telegram-preview.css'
 
 export function safeLink(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return
@@ -10,6 +12,25 @@ export function safeLink(raw: unknown): string | undefined {
     if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password)
       return url.href
   } catch {}
+}
+
+function Spoiler({ children }: { children: ReactNode }) {
+  const [revealed, setRevealed] = useState(false)
+  if (revealed) return <>{children}</>
+  return <span className="preview-spoiler" role="button" tabIndex={0} aria-label="Показать спойлер"
+    onClick={event => {
+      event.preventDefault()
+      event.stopPropagation()
+      setRevealed(true)
+    }}
+    onKeyDown={event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        setRevealed(true)
+      }
+    }}>
+    <span>{children}</span>
+  </span>
 }
 
 export function EntityText({
@@ -33,66 +54,68 @@ export function EntityText({
     ...new Set([0, text.length, ...valid.flatMap((e) => [e.offset, e.offset + e.length])]),
   ].sort((a, b) => a - b)
   if (valid.length === 0) return <TelegramMentions text={text} />
-  return (
-    <>
-      {cuts.slice(0, -1).map((start, i) => {
-        const end = cuts[i + 1]
-        let node: ReactNode = text.slice(start, end)
-        for (const entity of valid
-          .filter((e) => e.offset <= start && e.offset + e.length >= end)
-          .sort((a, b) => a.length - b.length)) {
-          switch (entity.type) {
-            case 'bold':
-              node = <strong>{node}</strong>
-              break
-            case 'italic':
-              node = <em>{node}</em>
-              break
-            case 'underline':
-              node = <u>{node}</u>
-              break
-            case 'strikethrough':
-              node = <s>{node}</s>
-              break
-            case 'code':
-            case 'pre':
-              node = <code>{node}</code>
-              break
-            case 'spoiler':
-              node = (
-                <span className="spoiler" tabIndex={0}>
-                  {node}
-                </span>
-              )
-              break
-            case 'blockquote':
-            case 'expandable_blockquote':
-              node = <span className="quote-inline">{node}</span>
-              break
-            case 'text_link':
-            case 'url':
-            case 'mention': {
-              const raw =
-                entity.type === 'text_link'
-                  ? entity.url
-                  : entity.type === 'mention'
-                    ? 'https://t.me/' + text.slice(entity.offset + 1, entity.offset + entity.length)
-                    : text.slice(entity.offset, entity.offset + entity.length)
-              const href = safeLink(raw)
-              if (href)
-                node = (
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    {node}
-                  </a>
-                )
-              break
-            }
-          }
+  const groups: { start: number; spoiler?: MessageEntity; children: ReactNode[] }[] = []
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const start = cuts[i]
+    const end = cuts[i + 1]
+    const segment = text.slice(start, end)
+    const active = valid.filter(e => e.offset <= start && e.offset + e.length >= end)
+      .sort((a, b) => a.length - b.length)
+    const emoji = active.find(e => e.type === 'custom_emoji' && e.offset === start && e.length === end - start)
+    let node: ReactNode = emoji ? <CustomEmoji id={emoji.custom_emoji_id} fallback={segment} /> : segment
+    for (const entity of active) {
+      switch (entity.type) {
+        case 'bold':
+          node = <strong>{node}</strong>
+          break
+        case 'italic':
+          node = <em>{node}</em>
+          break
+        case 'underline':
+          node = <u>{node}</u>
+          break
+        case 'strikethrough':
+          node = <s>{node}</s>
+          break
+        case 'code':
+        case 'pre':
+          node = <code>{node}</code>
+          break
+        case 'blockquote':
+        case 'expandable_blockquote':
+          node = <span className="quote-inline">{node}</span>
+          break
+        case 'text_link':
+        case 'url':
+        case 'mention': {
+          const raw =
+            entity.type === 'text_link'
+              ? entity.url
+              : entity.type === 'mention'
+                ? 'https://t.me/' + text.slice(entity.offset + 1, entity.offset + entity.length)
+                : text.slice(entity.offset, entity.offset + entity.length)
+          const href = safeLink(raw)
+          if (href)
+            node = (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {node}
+              </a>
+            )
+          break
         }
-        return <span key={start}>{node}</span>
-      })}
-    </>
-  )
+      }
+    }
+    const spoiler = active.find(e => e.type === 'spoiler')
+    let group = groups.at(-1)
+    if (!group || group.spoiler !== spoiler) {
+      group = { start, spoiler, children: [] }
+      groups.push(group)
+    }
+    group.children.push(<span key={start}>{node}</span>)
+  }
+  return groups.map(({ start, spoiler, children }) => spoiler
+    ? <Spoiler key={start}>{children}</Spoiler>
+    : <Fragment key={start}>{children}</Fragment>)
 }
 
 function richText(value: unknown, depth = 0, allowMentions = true): ReactNode {
@@ -108,6 +131,8 @@ function richText(value: unknown, depth = 0, allowMentions = true): ReactNode {
       allowMentions && !['link', 'url', 'code', 'monospace'].includes(String(n.type)),
     )
   switch (n.type) {
+    case 'custom_emoji':
+      return <CustomEmoji id={n.custom_emoji_id} fallback={typeof n.alternative_text === 'string' ? n.alternative_text : ''} />
     case 'bold':
       return <strong>{inner}</strong>
     case 'italic':
@@ -120,11 +145,7 @@ function richText(value: unknown, depth = 0, allowMentions = true): ReactNode {
     case 'monospace':
       return <code>{inner}</code>
     case 'spoiler':
-      return (
-        <span className="spoiler" tabIndex={0}>
-          {inner}
-        </span>
-      )
+      return <Spoiler>{inner}</Spoiler>
     case 'subscript':
       return <sub>{inner}</sub>
     case 'superscript':
@@ -228,10 +249,10 @@ export function PublicationPreview({
         case 'collage':
         case 'slideshow':
           return (
-            <div key={index} className="preview-media">
-              {children()}
-              {richText(b.caption)}
-            </div>
+            <figure key={index}>
+              <div className={b.type === 'collage' ? 'preview-album' : 'preview-slides'}>{children()}</div>
+              {b.caption != null && <figcaption>{richText(b.caption)}</figcaption>}
+            </figure>
           )
         case 'details':
           return (
@@ -278,7 +299,7 @@ export function PublicationPreview({
               ) : (
                 image
               )}
-              <figcaption>{richText(b.caption)}</figcaption>
+              {b.caption != null && <figcaption>{richText(b.caption)}</figcaption>}
             </figure>
           )
         }
@@ -318,24 +339,26 @@ export function PublicationPreview({
     })
   }
   return (
-    <article className="message-preview" aria-label={memberEventId == null ? 'Предпросмотр анонса' : 'Анонс мероприятия'}>
-      {publication.rich_message ? (
-        blocks(publication.rich_message.blocks)
-      ) : (
-        <>
-          <div className="preview-media">
-            {publication.media?.map((m) => renderImage(m.position))}
+    <PreviewMediaContext.Provider value={{ base: mediaBase, member: memberEventId != null }}>
+      <article className="message-preview telegram-preview" aria-label={memberEventId == null ? 'Предпросмотр анонса' : 'Анонс мероприятия'}>
+        {publication.rich_message ? (
+          blocks(publication.rich_message.blocks)
+        ) : (
+          <>
+            <div className={publication.media?.length > 1 ? 'preview-album' : 'preview-media'}>
+              {publication.media?.map((m) => renderImage(m.position))}
+            </div>
+            <p>
+              <EntityText text={publication.text} entities={publication.entities} />
+            </p>
+          </>
+        )}
+        {memberEventId == null && publication.event && (
+          <div className="preview-button-row">
+            <span className="button preview-success">Зарегистрироваться</span>
           </div>
-          <p>
-            <EntityText text={publication.text} entities={publication.entities} />
-          </p>
-        </>
-      )}
-      {memberEventId == null && publication.event && (
-        <div className="preview-button-row">
-          <span className="button preview-success">Зарегистрироваться</span>
-        </div>
-      )}
-    </article>
+        )}
+      </article>
+    </PreviewMediaContext.Provider>
   )
 }
