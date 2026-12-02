@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, memberApi, ApiError } from '../../shared/api'
+import type { SeasonVisibility } from '../../shared/seasonVisit'
 
 export type Season = {
   id: number
@@ -28,7 +29,7 @@ export type Pair = { giver_id: number; recipient_id: number }
 export type AdminView = { season: Season; participants: Participant[]; pairs: Pair[] }
 type Recipient = Pick<Participant, 'person_id' | 'name' | 'wishes'> & { telegram_id: number; username: string | null }
 export type MemberView = { season: Season; participation: Participant | null; draft_wishes: string; recipient: Recipient | null }
-export type Visibility = { visible: boolean; exchange_at?: string; registration_until?: string; confirmed?: boolean }
+export type Visibility = SeasonVisibility & { exchange_at?: string; registration_until?: string; confirmed?: boolean }
 
 export const attendanceLabels: Record<Attendance, string> = { unknown: 'Пока не ответил', yes: 'Приду', no: 'Не смогу прийти' }
 export const giftLabels: Record<Gift, string> = {

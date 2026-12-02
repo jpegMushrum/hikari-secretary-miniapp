@@ -52,6 +52,7 @@ it('counts down to registration and then to the exchange, including early draw c
 })
 function mount(component: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  client.setQueryData(['santa', 'member', 'visibility'], { visible: true, season_id: season.id, unvisited: false })
   return render(<QueryClientProvider client={client}>{component}</QueryClientProvider>)
 }
 

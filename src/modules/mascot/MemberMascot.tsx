@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Heart } from 'lucide-react'
 import { ApiError } from '../../shared/api'
+import { useRecordSeasonVisit } from '../../shared/seasonVisit'
 import { PageHeader, ErrorState, Loading } from '../../shared/components'
 import { MemberModal } from '../member/MemberModal'
 import { EntryCard, EntryPreview, EntryForm } from './Entries'
@@ -12,6 +13,7 @@ import './mascot.css'
 
 export default function MemberMascot() {
   const query = useMascotView('member')
+  useRecordSeasonVisit('mascot', query.isSuccess && query.isFetchedAfterMount ? query.data.season.id : undefined, query.dataUpdatedAt)
   if (query.isPending) return <Loading />
   if (query.error && (!query.data || query.error instanceof ApiError && query.error.status < 500)) {
     return query.error instanceof ApiError && query.error.status === 404 ? <PageHeader title="Сейчас конкурс недоступен" /> : <ErrorState error={query.error} retry={() => void query.refetch()} />

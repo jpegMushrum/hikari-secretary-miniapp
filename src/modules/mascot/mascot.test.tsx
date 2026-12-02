@@ -21,6 +21,7 @@ function state(phase: View['season']['phase'], changes: Partial<View> = {}): Vie
   }
 }
 function mount(element: React.ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
+  client.setQueryData(['mascot', 'member', 'visibility'], { visible: true, season_id: 2, unvisited: false })
   return render(<QueryClientProvider client={client}><MemoryRouter>{element}</MemoryRouter></QueryClientProvider>)
 }
 

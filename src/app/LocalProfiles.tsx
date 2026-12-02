@@ -23,7 +23,8 @@ export function LocalProfiles({ profiles }: { profiles: Profile[] }) {
       <select value={selected} onChange={e => {
         const key = e.target.value
         sessionStorage.setItem('hikari.localProfile', key)
-        const section = window.location.pathname.split('/').includes('mascot') ? 'mascot' : 'santa'
+        const current = window.location.pathname.split('/').filter(Boolean).at(-1)
+        const section = current === 'mascot' || current === 'santa' ? current : 'events'
         window.location.assign((key === 'admin' ? '/admin/' : '/') + section)
       }}>{profiles.map(p => <option key={p.key} value={p.key}>{p.name}</option>)}</select>
     </label>

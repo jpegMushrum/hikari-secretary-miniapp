@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../shared/api'
+import { useRecordSeasonVisit } from '../../shared/seasonVisit'
 import { dateTime } from '../../shared/format'
 import { ErrorState, Loading, PageHeader } from '../../shared/components'
 import { TelegramLink, TelegramMentions } from '../../shared/TelegramLink'
@@ -45,6 +46,7 @@ function GiftDescriptionForm({ initial, busy, save }: { initial: string; busy: b
 
 export default function MemberSanta() {
   const detail = useSanta<MemberView>('member')
+  useRecordSeasonVisit('santa', detail.isSuccess && detail.isFetchedAfterMount ? detail.data.season.id : undefined, detail.dataUpdatedAt)
   const action = useSantaAction('member')
   const [exitPrompt, setExitPrompt] = useState<{ seasonId: number; action: 'cancel' | 'request_exit' } | null>(null)
   if (detail.isPending) return <Loading />

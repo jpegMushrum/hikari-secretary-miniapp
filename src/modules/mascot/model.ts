@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, memberApi } from '../../shared/api'
+import type { SeasonVisibility } from '../../shared/seasonVisit'
 
 export type Scope = 'admin' | 'member'
 export type Phase = 'preparation' | 'submissions' | 'moderation' | 'voting' | 'results' | 'published'
@@ -41,7 +42,7 @@ export type Send = (command: Action) => Promise<void>
 export function useMascotVisibility(admin: boolean, enabled: boolean) {
   return useQuery({
     queryKey: ['mascot', admin ? 'admin' : 'member', 'visibility'], enabled, retry: false,
-    queryFn: ({ signal }) => (admin ? api : memberApi)<{ visible: boolean; submission_until?: string }>('/mascot/visibility', { signal }),
+    queryFn: ({ signal }) => (admin ? api : memberApi)<SeasonVisibility & { submission_until?: string }>('/mascot/visibility', { signal }),
     refetchInterval: 15_000, refetchOnWindowFocus: true,
   })
 }

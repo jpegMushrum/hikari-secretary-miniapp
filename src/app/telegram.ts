@@ -1,3 +1,16 @@
+// Read the launch intent once, before the router chooses a home page by role.
+// The parameter only selects a member route. The API still authorizes each request.
+export function openSeasonFromLaunch() {
+  const url = new URL(window.location.href)
+  if (url.pathname !== '/') return
+  const initData = new URLSearchParams(window.Telegram?.WebApp?.initData)
+  const season = initData.get('start_param') ?? url.searchParams.get('tgWebAppStartParam')
+  if (season !== 'santa' && season !== 'mascot') return
+  url.pathname = '/' + season
+  url.searchParams.delete('tgWebAppStartParam')
+  window.history.replaceState(window.history.state, '', url)
+}
+
 // Local browser development does not load or contact Telegram.
 export async function initializeTelegram() {
   const hash = new URLSearchParams(window.location.hash.slice(1))

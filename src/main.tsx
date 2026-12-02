@@ -16,7 +16,7 @@ import {
 } from './app/modules'
 import { ApiError } from './shared/api'
 import './styles.css'
-import { initializeTelegram } from './app/telegram'
+import { initializeTelegram, openSeasonFromLaunch } from './app/telegram'
 
 const client = new QueryClient({
   defaultOptions: {
@@ -31,6 +31,7 @@ const client = new QueryClient({
 const root = ReactDOM.createRoot(document.getElementById('root')!)
 const MascotScreen = React.lazy(() => import('./modules/mascot/MascotScreen'))
 function start() {
+  openSeasonFromLaunch()
   root.render(
     <React.StrictMode>
       <ErrorBoundary>

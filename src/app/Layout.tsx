@@ -36,8 +36,10 @@ export default function Layout() {
   const checkSeasons = !!me.data && (!adminPath || adminMode)
   const santa = useSantaVisibility(adminMode, checkSeasons)
   const mascot = useMascotVisibility(adminMode, checkSeasons)
-  const visibility: Record<string, boolean | undefined> = { santa: santa.data?.visible, mascot: mascot.data?.visible }
-  const navigation = (adminMode ? modules : memberModules).filter(m => !(m.id in visibility) || visibility[m.id])
+  const seasons = { santa: santa.data, mascot: mascot.data }
+  const navigation = (adminMode ? modules : memberModules).filter(m =>
+    m.id === 'santa' || m.id === 'mascot' ? seasons[m.id]?.visible : true)
+  const unvisited = navigation.filter(m => !adminMode && (m.id === 'santa' || m.id === 'mascot') && seasons[m.id]?.unvisited)
   const current = navigation.find((m) =>
     (m.roots || [m.path]).some((path) => location.pathname === path || location.pathname.startsWith(path + '/')),
   )
@@ -170,6 +172,9 @@ export default function Layout() {
               )}{m.id === 'mascot' && mascot.data?.submission_until && (
                 <Countdown until={mascot.data.submission_until} label="До закрытия формы" />
               )}</span>
+              {unvisited.includes(m) && (
+                <span className="season-new" role="img" aria-label="Новый сезон" />
+              )}
             </NavLink>
           ))}
         </nav>
@@ -203,13 +208,14 @@ export default function Layout() {
           <div>
             <button
               ref={menuButton}
-              className="icon-button mobile-only"
-              aria-label="Открыть меню"
+              className="icon-button mobile-only menu-toggle"
+              aria-label={unvisited.length ? 'Открыть меню, есть новые сезоны' : 'Открыть меню'}
               aria-controls="navigation"
               aria-expanded={open}
               onClick={() => setOpen(true)}
             >
               <Menu size={22} />
+              {unvisited.length > 0 && <span className="season-new" aria-hidden="true" />}
             </button>
             <Link className="breadcrumb" to={current?.path ?? home}>
               {current?.label || 'Обзор'}
