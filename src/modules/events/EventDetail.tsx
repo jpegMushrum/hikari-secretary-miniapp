@@ -69,7 +69,7 @@ export default function EventDetail() {
     mutationFn: () =>
       api('/publications/' + event.data?.publication_id + '/schedule', {
         method: 'POST',
-        body: '{}',
+        body: JSON.stringify({ expected_delivery_mode: publication.data?.delivery_mode }),
       }),
     onSuccess: () => void client.invalidateQueries(),
   })
@@ -211,7 +211,7 @@ export default function EventDetail() {
           <summary>
             Анонс мероприятия{' '}
             <span className="inline-status">
-              <Status value={publication.data.status} />
+              <Status value={publication.data.status} label={publication.data.delivery_mode === 'admin_dm' && publication.data.status === 'sent' ? 'Отправлено' : undefined} />
             </span>
           </summary>
           <PublicationPreview publication={publication.data} />
@@ -223,7 +223,7 @@ export default function EventDetail() {
               <li key={i}>
                 {d.target_name}{' '}
                 <span className="inline-status">
-                  <Status value={d.status} />
+                  <Status value={d.status} label={publication.data.delivery_mode === 'admin_dm' && d.status === 'sent' ? 'Отправлено' : undefined} />
                 </span>
                 {d.last_error && <p>{d.last_error}</p>}
               </li>
@@ -235,7 +235,7 @@ export default function EventDetail() {
               disabled={publish.isPending}
               onClick={() => publish.mutate()}
             >
-              Опубликовать анонс
+              {publication.data.delivery_mode === 'admin_dm' ? 'Отправить анонс в личный чат' : 'Опубликовать анонс'}
             </button>
           )}
           {publish.error && <ErrorState error={publish.error} />}

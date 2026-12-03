@@ -35,7 +35,8 @@ export default function PublicationDetail() {
       <PageHeader back={back}
         title={'Анонс #' + id}
         description="Текст и оформление подготовлены в Telegram."
-        action={query.data && <Status value={query.data.status} />}
+        action={query.data && <Status value={query.data.status}
+          label={query.data.delivery_mode === 'admin_dm' && query.data.status === 'sent' ? 'Отправлено' : undefined} />}
       />
       {query.isPending ? <Loading /> : query.error ? (
         <ErrorState error={query.error} retry={() => void query.refetch()} />
@@ -55,16 +56,17 @@ export default function PublicationDetail() {
 
 function Settings({ publication: p }: { publication: Publication }) {
   const client = useQueryClient()
-  const targets = useQuery({
-    queryKey: ['targets'],
-    enabled: p.status === 'draft',
-    queryFn: ({ signal }) => api<{ key: string; name: string }[]>('/targets', { signal }),
-  })
-  const [selected, setSelected] = useState(p.deliveries.map((d) => d.target_key)),
-    [event, setEvent] = useState(!!p.event)
   const [deliveryMode, setDeliveryMode] = useState(
     p.delivery_mode ?? (p.deliveries.length ? 'separate' : 'forward'),
   )
+  const privateDelivery = deliveryMode === 'admin_dm'
+  const targets = useQuery({
+    queryKey: ['targets'],
+    enabled: p.status === 'draft' && !privateDelivery,
+    queryFn: ({ signal }) => api<{ key: string; name: string }[]>('/targets', { signal }),
+  })
+  const [selected, setSelected] = useState(() => p.delivery_mode === 'admin_dm' ? [] : p.deliveries.map((d) => d.target_key)),
+    [event, setEvent] = useState(!!p.event)
   const [reposts, setReposts] = useState<DraftForwardRow[]>(() =>
     (p.reposts ?? []).map((r) => ({
       key: String(r.id),
@@ -87,7 +89,7 @@ function Settings({ publication: p }: { publication: Publication }) {
         end = new Date(ends + ':00+03:00')
       if (event && (!title.trim() || !starts || !ends || start <= new Date() || end <= start))
         throw new Error('Укажите название, будущее начало и окончание позже начала.')
-      if (mode !== 'draft' && !selected.length)
+      if (mode !== 'draft' && !privateDelivery && !selected.length)
         throw new Error('Выберите хотя бы одно место публикации.')
       const planned = mode === 'later' ? new Date(when + ':00+03:00') : new Date()
       if (mode === 'later' && (!when || planned <= new Date()))
@@ -99,7 +101,7 @@ function Settings({ publication: p }: { publication: Publication }) {
       await api('/publications/' + p.id + '/settings', {
         method: 'PUT',
         body: JSON.stringify({
-          target_keys: selected,
+          target_keys: privateDelivery ? [] : selected,
           delivery_mode: deliveryMode,
           reposts:
             deliveryMode === 'forward'
@@ -121,7 +123,10 @@ function Settings({ publication: p }: { publication: Publication }) {
         try {
           await api('/publications/' + p.id + '/schedule', {
             method: 'POST',
-            body: JSON.stringify(mode === 'later' ? { scheduled_at: when + ':00+03:00' } : {}),
+            body: JSON.stringify({
+              expected_delivery_mode: deliveryMode,
+              ...(mode === 'later' && { scheduled_at: when + ':00+03:00' }),
+            }),
           })
         } catch (error) {
           setNotice(
@@ -168,10 +173,11 @@ function Settings({ publication: p }: { publication: Publication }) {
             key={d.target_key}
             item={d}
             time={d.published_at ?? p.scheduled_at}
-            originalUrl={d.url}
+            originalUrl={privateDelivery ? null : d.url}
+            sentLabel={privateDelivery ? 'Отправлено' : undefined}
           />
         ))}
-        <PublicationReposts publication={p} />
+        {!privateDelivery && <PublicationReposts publication={p} />}
         {p.status === 'scheduled' && (
           <>
             <button className="button secondary" onClick={() => setConfirmCancel(true)}>
@@ -232,16 +238,17 @@ function Settings({ publication: p }: { publication: Publication }) {
           <select
             value={deliveryMode}
             onChange={(e) => {
-              const next = e.target.value === 'forward' ? 'forward' : 'separate'
+              const next = e.target.value as typeof deliveryMode
               setDeliveryMode(next)
               if (next === 'forward') setSelected((current) => current.slice(0, 1))
             }}
           >
+            <option value="admin_dm">Отправить мне в Telegram</option>
             <option value="forward">Один пост с репостами</option>
             <option value="separate">Отдельный пост в каждом чате</option>
           </select>
         </label>
-        <fieldset>
+        {!privateDelivery && <fieldset>
           <legend>Где опубликовать</legend>
           {targets.data?.map((t) => (
             <label className="checkbox-label" key={t.key}>
@@ -265,12 +272,12 @@ function Settings({ publication: p }: { publication: Publication }) {
           {targets.error && (
             <ErrorState error={targets.error} retry={() => void targets.refetch()} />
           )}
-        </fieldset>
+        </fieldset>}
         {deliveryMode === 'forward' && (
           <DraftForwards items={reposts} set={setReposts} targets={targets.data ?? []} />
         )}
         <label>
-          Когда опубликовать
+          {privateDelivery ? 'Когда отправить' : 'Когда опубликовать'}
           <select value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="draft">Пока сохранить черновик</option>
             <option value="now">Сразу после подтверждения</option>
@@ -290,14 +297,14 @@ function Settings({ publication: p }: { publication: Publication }) {
         )}
         <button
           className="button primary"
-          disabled={mutation.isPending || applyingTemplate || targets.isPending || !!targets.error}
+          disabled={mutation.isPending || applyingTemplate || (!privateDelivery && (targets.isPending || !!targets.error))}
         >
           {mutation.isPending
             ? 'Сохраняем…'
             : mode === 'draft'
               ? 'Сохранить настройки'
               : mode === 'now'
-                ? 'Подтвердить публикацию'
+                ? (privateDelivery ? 'Отправить в Telegram' : 'Подтвердить публикацию')
                 : 'Запланировать'}
         </button>
       </fieldset>

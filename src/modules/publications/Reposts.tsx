@@ -149,11 +149,13 @@ export function DeliverySummary({
   item,
   time,
   originalUrl,
+  sentLabel = labels.sent,
   fallback = '—',
 }: {
   item: Pick<Repost, 'target_name' | 'status' | 'last_error'>
   time?: string | null
   originalUrl?: string | null
+  sentLabel?: string
   fallback?: string
 }) {
   return (
@@ -161,7 +163,7 @@ export function DeliverySummary({
       <p>{time ? dateTime(time) : fallback}</p>
       <p className="delivery-line">
         {item.target_name}
-        <Status value={item.status} label={labels[item.status]} />
+        <Status value={item.status} label={item.status === 'sent' ? sentLabel : labels[item.status]} />
         {item.status === 'sent' && originalUrl && (
           <a className="text-link" href={originalUrl} target="_blank" rel="noreferrer">
             Открыть оригинал ↗

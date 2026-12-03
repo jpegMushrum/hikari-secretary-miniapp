@@ -147,7 +147,7 @@ export type FeedbackDetail = Omit<Feedback, 'author_name'> & {
   event_title: string | null
 }
 export type Publication = {
-  delivery_mode?: 'forward' | 'separate'
+  delivery_mode?: 'forward' | 'separate' | 'admin_dm'
   reposts?: Repost[]
   entities: MessageEntity[] | null
   rich_message: Record<string, unknown> | null

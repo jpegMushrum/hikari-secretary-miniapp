@@ -239,6 +239,62 @@ it('keeps the original separate from its scheduled forwards in the draft', async
   })
 })
 
+it('sends a private draft without loading channel targets or sending the private destination key', async () => {
+  const user = userEvent.setup()
+  const fetcher = vi.fn(async (_path: string, init?: RequestInit) => init?.method ? json({}) : json({
+    id: 3, text: 'Анонс', status: 'draft', entities: [], media: [], delivery_mode: 'admin_dm',
+    deliveries: [{ target_key: 'admin_dm', target_name: 'Личный чат администратора', status: 'pending' }],
+  }))
+  vi.stubGlobal('fetch', fetcher)
+  mount(<PublicationDetail />, '/admin/publications/3')
+  expect((await screen.findByLabelText('Тип рассылки') as HTMLSelectElement).value).toBe('admin_dm')
+  expect(screen.queryByRole('group', { name: 'Где опубликовать' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Добавить репост' })).toBeNull()
+  await user.selectOptions(screen.getByLabelText('Когда отправить'), 'now')
+  await user.click(screen.getByRole('button', { name: 'Отправить в Telegram' }))
+  await screen.findByText('Публикация поставлена в очередь')
+  const writes = fetcher.mock.calls.filter(([, init]) => init?.method)
+  expect(writes.map(([path]) => path)).toEqual(['/api/v1/admin/publications/3/settings', '/api/v1/admin/publications/3/schedule'])
+  expect(JSON.parse(String(writes[0][1]?.body))).toEqual({ delivery_mode: 'admin_dm', target_keys: [], reposts: [] })
+  expect(JSON.parse(String(writes[1][1]?.body))).toEqual({ expected_delivery_mode: 'admin_dm' })
+  expect(fetcher.mock.calls.some(([path]) => path.endsWith('/targets'))).toBe(false)
+})
+
+it('keeps the admin DM out of a public target list and drops public targets and forwards when switching back', async () => {
+  const user = userEvent.setup()
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.endsWith('/targets')) return json([{ key: 'club', name: 'Канал клуба' }])
+    return init?.method ? json({}) : json({ id: 3, text: 'Анонс', status: 'draft', media: [], entities: [],
+      delivery_mode: 'admin_dm', deliveries: [{ target_key: 'admin_dm', target_name: 'Личный чат администратора' }] })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  mount(<PublicationDetail />, '/admin/publications/3')
+  const mode = await screen.findByLabelText('Тип рассылки')
+  await user.selectOptions(mode, 'separate')
+  await user.click(await screen.findByRole('checkbox', { name: 'Канал клуба' }))
+  await user.click(screen.getByRole('button', { name: 'Сохранить настройки' }))
+  await screen.findByText('Настройки сохранены')
+  await user.selectOptions(mode, 'forward')
+  await user.click(screen.getByRole('button', { name: 'Добавить репост' }))
+  await user.selectOptions(screen.getByLabelText('Куда переслать'), 'club')
+  await user.selectOptions(mode, 'admin_dm')
+  await user.click(screen.getByRole('button', { name: 'Сохранить настройки' }))
+  await waitFor(() => expect(fetcher.mock.calls.filter(([path]) => path.endsWith('/settings'))
+    .map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+    { delivery_mode: 'separate', target_keys: ['club'], reposts: [] },
+    { delivery_mode: 'admin_dm', target_keys: [], reposts: [] },
+  ]))
+})
+
+it('shows a private delivery receipt without a public original link', async () => {
+  vi.stubGlobal('fetch', async () => json({ id: 3, text: 'Анонс', status: 'sent', media: [], entities: [],
+    delivery_mode: 'admin_dm', deliveries: [{ target_key: 'admin_dm', target_name: 'Личный чат администратора',
+      status: 'sent', url: 'https://t.me/invalid' }] }))
+  mount(<PublicationDetail />, '/admin/publications/3')
+  await screen.findByText('Личный чат администратора')
+  expect(screen.queryByRole('link', { name: /Открыть оригинал/ })).toBeNull()
+})
+
 it('cancels just the selected forward when its original is unavailable', async () => {
   const user = userEvent.setup()
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
