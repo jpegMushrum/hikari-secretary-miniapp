@@ -1,8 +1,8 @@
 {
   "name": "hikari-secretary-miniapp",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "hikariRelease": {
-    "date": "2026-12-02",
+    "date": "2026-12-03",
     "bot": "1.1.0",
     "backend": "0.6.3"
   },
@@ -16,6 +16,10 @@
     "test:gateway": "node --test dev/gateway.test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "5.3.0",
+    "@fontsource/cactus-classical-serif": "5.3.1",
+    "@fontsource/zen-kaku-gothic-new": "5.3.1",
+    "@fontsource/zen-old-mincho": "5.3.1",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-table": "^8.21.3",
     "lucide-react": "^1.74.0",

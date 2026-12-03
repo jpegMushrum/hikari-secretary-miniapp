@@ -1,0 +1,38 @@
+@import '@fontsource-variable/nunito/wght.css';
+
+@font-face {
+  font-family: 'Cactus Classical Serif';
+  src: url('@fontsource/cactus-classical-serif/files/cactus-classical-serif-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cactus Classical Serif';
+  src: url('@fontsource/cactus-classical-serif/files/cactus-classical-serif-cyrillic-400-normal.woff2') format('woff2');
+  unicode-range: U+0400-052F, U+2116;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Zen Old Mincho';
+  src: url('@fontsource/zen-old-mincho/files/zen-old-mincho-japanese-400-normal.woff2') format('woff2');
+  unicode-range: U+2E80-33FF, U+3400-9FFF, U+F900-FAFF, U+FE10-FE4F, U+FF00-FFEF, U+20000-323AF;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Zen Kaku Gothic New';
+  src: url('@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-japanese-400-normal.woff2') format('woff2');
+  unicode-range: U+2E80-33FF, U+3400-9FFF, U+F900-FAFF, U+FE10-FE4F, U+FF00-FFEF, U+20000-323AF;
+  font-display: swap;
+}
+:root:not([data-font-preset='system']) {
+  --ui-font: 'Cactus Classical Serif', 'Zen Old Mincho', serif;
+  font-synthesis: none;
+}
+:root[data-font-preset='sans'] {
+  --ui-font: 'Nunito Variable', 'Zen Kaku Gothic New', sans-serif;
+  font-synthesis: none;
+}
+
+:root[data-font-preset='serif'] .identity strong {
+  font-size: .9375rem;
+  font-weight: 400;
+}

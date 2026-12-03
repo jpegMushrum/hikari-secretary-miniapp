@@ -1,3 +1,11 @@
+// The API expects the first closed Moscow calendar date. Advance only the
+// calendar fields, independently of the time zone of the admin's device.
+export function firstClosedDate(lastDay: string) {
+  const date = new Date(lastDay + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() + 1)
+  return date.toISOString().split('T')[0]
+}
+
 export function moscowInput(raw: string | null | undefined) {
   if (!raw) return ''
   return new Date(new Date(raw).getTime() + 3 * 3600000).toISOString().slice(0, 16)

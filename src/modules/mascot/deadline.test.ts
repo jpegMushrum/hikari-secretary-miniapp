@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { firstClosedDate, formatLastSubmissionMinute } from './deadline'
+import { firstClosedDate } from '../../shared/format'
+import { formatLastSubmissionMinute } from './deadline'
 
 it.each([
   ['2026-10-31', '2026-11-01'],

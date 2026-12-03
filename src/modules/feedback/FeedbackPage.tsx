@@ -1,3 +1,4 @@
+import { DateRangeFilters } from '../../shared/DateRangeFilters'
 import { Link, useLocation } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import type { Feedback } from '../../shared/api'
@@ -88,32 +89,15 @@ export default function FeedbackPage() {
             {key === 'event_id' ? 'Мероприятие' : 'Участник'} #{params.get(key)}
           </span>
         ))}
-        <button className="text-button" onClick={list.reset}>
-          Сбросить
-        </button>
       </div>
-      <div className="toolbar">
-        <label className="filter">
-          <span>Отзывы с</span>
-          <input
-            type="date"
-            value={(list.params.get('from') || '').slice(0, 10)}
-            onChange={(e) =>
-              list.set('from', e.target.value ? e.target.value + 'T00:00:00+03:00' : '')
-            }
-          />
-        </label>
-        <label className="filter">
-          <span>До (не включая)</span>
-          <input
-            type="date"
-            value={(list.params.get('to') || '').slice(0, 10)}
-            onChange={(e) =>
-              list.set('to', e.target.value ? e.target.value + 'T00:00:00+03:00' : '')
-            }
-          />
-        </label>
-      </div>
+      <DateRangeFilters
+        startLabel="Отзывы с"
+        from={list.params.get('from')}
+        to={list.params.get('to')}
+        onFrom={value => list.set('from', value)}
+        onTo={value => list.set('to', value)}
+        onReset={list.reset}
+      />
       <DataTable name="Отзывы" columns={columns} list={list} />
     </>
   )

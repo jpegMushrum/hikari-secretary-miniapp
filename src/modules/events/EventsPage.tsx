@@ -1,3 +1,4 @@
+import { DateRangeFilters } from '../../shared/DateRangeFilters'
 import { Link, useLocation } from 'react-router-dom'
 import { Plus, ArrowUpRight } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -101,32 +102,15 @@ export default function EventsPage() {
           value={list.params.get('search') || ''}
           onChange={(v) => list.set('search', v)}
         />
-        <label className="filter">
-          <span>Начало с</span>
-          <input
-            aria-label="Начало периода"
-            type="date"
-            value={(list.params.get('starts_from') || '').slice(0, 10)}
-            onChange={(e) =>
-              list.set('starts_from', e.target.value ? e.target.value + 'T00:00:00+03:00' : '')
-            }
-          />
-        </label>
-        <label className="filter">
-          <span>До (не включая)</span>
-          <input
-            aria-label="Конец периода"
-            type="date"
-            value={(list.params.get('starts_to') || '').slice(0, 10)}
-            onChange={(e) =>
-              list.set('starts_to', e.target.value ? e.target.value + 'T00:00:00+03:00' : '')
-            }
-          />
-        </label>
-        <button className="text-button" onClick={list.reset}>
-          Сбросить
-        </button>
       </div>
+      <DateRangeFilters
+        startLabel="Начало с"
+        from={list.params.get('starts_from')}
+        to={list.params.get('starts_to')}
+        onFrom={value => list.set('starts_from', value)}
+        onTo={value => list.set('starts_to', value)}
+        onReset={list.reset}
+      />
       <SelectFilter
         label="Статус встречи"
         value={list.params.get('status') || ''}

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { lazy, type ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -8,15 +9,15 @@ import Layout from './Layout'
 import MemberMascot from '../modules/mascot/MemberMascot'
 import MemberSanta from '../modules/santa/MemberSanta'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear() })
 const json = (value: unknown) => new Response(JSON.stringify(value))
 
 function server() {
   const visits: string[] = []
-  const state = { mascotID: 2, failDetail: false, failVisit: false }
+  const state = { mascotID: 2, userID: 1, failDetail: false, failVisit: false }
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     if (path === '/api/dev/context') return json({ local: false })
-    if (path.endsWith('/member/me')) return json({ first_name: 'Аня', telegram_id: 1, is_admin: true })
+    if (path.endsWith('/member/me')) return json({ first_name: 'Аня', telegram_id: state.userID, is_admin: true })
     const kind = path.includes('/mascot') ? 'mascot' : 'santa'
     const id = kind === 'santa' ? 1 : state.mascotID
     if (path.endsWith('/visibility')) return json({ visible: true, season_id: id, unvisited: !visits.includes(kind + id) })
@@ -33,11 +34,15 @@ function server() {
   return { visits, state }
 }
 
-function mount(path: string) {
+function mount(path: string, settings: ReactNode = <h1>Настройки участника</h1>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const rendered = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Routes>
     <Route element={<Layout />}>
       <Route path="/events" element={<h1>Встречи клуба</h1>} />
+      <Route path="/events/:id" element={<h1>Встреча</h1>} />
+      <Route path="/admin/feedback" element={<h1>Все отзывы</h1>} />
+      <Route path="/admin/feedback/:id" element={<h1>Отзыв</h1>} />
+      <Route path="/settings" element={settings} />
       <Route path="/santa" element={<MemberSanta />} />
       <Route path="/mascot" element={<MemberMascot />} />
       <Route path="/admin/santa" element={<h1>Панель администратора</h1>} />
@@ -49,6 +54,19 @@ function mount(path: string) {
 const navLink = async (name: RegExp) => within(await screen.findByRole('navigation')).findByRole('link', { name })
 const dot = (link: HTMLElement) => within(link).queryByRole('img', { name: 'Новый сезон' })
 
+it.each([
+  ['/events/7', 'Мероприятия', 'Встречи клуба'],
+  ['/admin/feedback/3', 'Отзывы', 'Все отзывы'],
+])('returns from %s to its section without repeating the section link', async (path, label, title) => {
+  server()
+  mount(path)
+  const header = within(await screen.findByRole('banner'))
+  await userEvent.click(header.getByRole('link', { name: label }))
+  await screen.findByRole('heading', { name: title })
+  expect(screen.queryByRole('banner')).toBeNull()
+  expect(within(screen.getByRole('main')).getByRole('button', { name: /Открыть меню/ })).toBeTruthy()
+})
+
 it('marks only the participant panel opened, remembers it on reload and shows a new season again', async () => {
   const { visits, state } = server()
   const first = mount('/events')
@@ -56,22 +74,58 @@ it('marks only the participant panel opened, remembers it on reload and shows a 
   const mascot = await navLink(/Выборы маскота/)
   expect(dot(santa)).toBeTruthy()
   expect(dot(mascot)).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: 'Открыть меню, есть новые сезоны' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Открыть меню, есть обновления' }))
   expect(visits).toEqual([])
   await userEvent.click(santa)
   await waitFor(() => expect(dot(santa)).toBeNull())
   expect(dot(mascot)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Открыть меню, есть новые сезоны' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Открыть меню, есть обновления' })).toBeTruthy()
   first.unmount()
   const second = mount('/mascot')
   await waitFor(() => expect(visits).toEqual(['santa1', 'mascot2']))
   expect(dot(await navLink(/Тайный Санта/))).toBeNull()
+  const settings = await navLink(/Настройки/)
+  expect(within(settings).getByRole('img', { name: 'Обновление раздела' })).toBeTruthy()
+  await userEvent.click(settings)
   await screen.findByRole('button', { name: 'Открыть меню' })
   second.unmount()
   state.mascotID = 3
   mount('/events')
   expect(dot(await navLink(/Выборы маскота/))).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Открыть меню, есть новые сезоны' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Открыть меню, есть обновления' })).toBeTruthy()
+})
+
+it('marks a release only once its panel has loaded, independently of other users and earlier releases', async () => {
+  const { state } = server()
+  localStorage.setItem('hikari.panelVisit.1.settings.0.4.3', '1')
+  let finish!: () => void
+  const loaded = new Promise<void>(resolve => { finish = resolve })
+  const Panel = lazy(async () => { await loaded; return { default: () => <h1>Настройки участника</h1> } })
+  const first = mount('/SETTINGS/', <Panel />)
+  const settings = await navLink(/Настройки/)
+  expect(within(settings).getByRole('img')).toBeTruthy()
+  await act(async () => { finish(); await loaded })
+  await screen.findByRole('heading', { name: 'Настройки участника' })
+  await waitFor(() => expect(within(settings).queryByRole('img')).toBeNull())
+  first.unmount()
+  const second = mount('/events')
+  expect(within(await navLink(/Настройки/)).queryByRole('img')).toBeNull()
+  second.unmount()
+  state.userID = 2
+  mount('/events')
+  expect(within(await navLink(/Настройки/)).getByRole('img')).toBeTruthy()
+})
+
+it('remembers visits for the session when browser storage is blocked', async () => {
+  const { state } = server()
+  state.userID = 99
+  const blocked = () => { throw new Error('Storage disabled') }
+  vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked })
+  const first = mount('/settings')
+  await screen.findByRole('heading', { name: 'Настройки участника' })
+  first.unmount()
+  mount('/events')
+  expect(within(await navLink(/Настройки/)).queryByRole('img')).toBeNull()
 })
 
 it('retains the indicator after an unavailable page or failed write and retries on refresh', async () => {

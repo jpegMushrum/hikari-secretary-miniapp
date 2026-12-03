@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Menu, Moon, Sun, X, ArrowLeftRight } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, Menu } from 'lucide-react'
+import clubLogo from './hikari-logo.svg'
 import { modules, memberModules } from './modules'
 import { hikariRelease, version } from '../../package.json'
 import { memberApi, type MemberIdentity } from '../shared/api'
@@ -12,16 +13,10 @@ import { useSantaVisibility } from '../modules/santa/model'
 import { SeasonDeadline } from '../modules/santa/SeasonDeadline'
 import { Countdown } from '../shared/Countdown'
 import { useMascotVisibility } from '../modules/mascot/model'
+import { SectionUpdateVisit, useSectionUpdates } from './sectionUpdates'
 
 export default function Layout() {
   const [open, setOpen] = useState(false)
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem('hikari.theme') === 'light' ? 'light' : 'dark'
-    } catch {
-      return 'dark'
-    }
-  })
   const aside = useRef<HTMLElement>(null),
     menuButton = useRef<HTMLButtonElement>(null)
   const location = useLocation(),
@@ -31,7 +26,7 @@ export default function Layout() {
     queryFn: ({ signal }) => memberApi<MemberIdentity>('/me', { signal }),
     retry: false,
   })
-  const adminPath = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+  const adminPath = !!matchPath({ path: '/admin', end: false }, location.pathname)
   const adminMode = !!me.data?.is_admin && adminPath
   const checkSeasons = !!me.data && (!adminPath || adminMode)
   const santa = useSantaVisibility(adminMode, checkSeasons)
@@ -40,9 +35,12 @@ export default function Layout() {
   const navigation = (adminMode ? modules : memberModules).filter(m =>
     m.id === 'santa' || m.id === 'mascot' ? seasons[m.id]?.visible : true)
   const unvisited = navigation.filter(m => !adminMode && (m.id === 'santa' || m.id === 'mascot') && seasons[m.id]?.unvisited)
+  const unread = useSectionUpdates(adminPath ? undefined : me.data?.telegram_id, navigation)
+  const hasMenuBadge = unread.length > 0 || unvisited.length > 0
   const current = navigation.find((m) =>
-    (m.roots || [m.path]).some((path) => location.pathname === path || location.pathname.startsWith(path + '/')),
+    (m.roots || [m.path]).some((path) => matchPath({ path, end: false }, location.pathname)),
   )
+  const parentSection = current && !matchPath(current.path, location.pathname) ? current : undefined
   const home = me.data?.is_admin ? '/admin/events' : '/events'
   const environment = useQuery({
     queryKey: ['environment'],
@@ -57,12 +55,6 @@ export default function Layout() {
     staleTime: Infinity,
     retry: false,
   })
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    try {
-      localStorage.setItem('hikari.theme', theme)
-    } catch {}
-  }, [theme])
   useEffect(() => {
     setOpen(false)
   }, [location.pathname])
@@ -79,12 +71,12 @@ export default function Layout() {
       if (window.history.state?.idx > 0) navigate(-1)
       else navigate(current?.path ?? home, { replace: true })
     }
-    if (current && ![current.path, current.path + '/'].includes(location.pathname)) {
+    if (parentSection) {
       tg?.BackButton?.show()
       tg?.BackButton?.onClick(back)
     } else tg?.BackButton?.hide()
     return () => tg?.BackButton?.offClick(back)
-  }, [location.pathname, navigate, current, home])
+  }, [location.pathname, navigate, current, home, parentSection])
   useEffect(() => {
     if (!open) return
     document.body.style.overflow = 'hidden'
@@ -118,6 +110,19 @@ export default function Layout() {
   if (me.error) return <main className="page-content"><ErrorState error={me.error} retry={() => void me.refetch()} /></main>
   if (location.pathname === '/' || (adminPath && !adminMode)) return <Navigate to={home} replace />
 
+  const drawerToggle = (
+    <button
+      ref={menuButton}
+      className="icon-button mobile-only menu-toggle"
+      aria-label={hasMenuBadge ? 'Открыть меню, есть обновления' : 'Открыть меню'}
+      aria-controls="navigation"
+      aria-expanded={open}
+      onClick={() => setOpen(true)}
+    >
+      <Menu size={22} />
+      {hasMenuBadge && <span className="season-new" aria-hidden="true" />}
+    </button>
+  )
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
@@ -139,25 +144,7 @@ export default function Layout() {
         id="navigation"
         aria-label="Навигация клуба"
       >
-        <div className="brand">
-          <span className="brand-mark" aria-label="Логотип клуба Hikari">
-            光
-          </span>
-          <div>
-            <strong>Hikari</strong>
-            <span>японский клуб</span>
-          </div>
-          <button
-            className="icon-button mobile-only"
-            aria-label="Закрыть меню"
-            onClick={() => {
-              setOpen(false)
-              menuButton.current?.focus()
-            }}
-          >
-            <X size={21} />
-          </button>
-        </div>
+        <img className="club-logo" src={clubLogo} width={535} height={313} alt="Hikari" />
         {adminMode && <div className="navigation-label">УПРАВЛЕНИЕ КЛУБОМ</div>}
         <nav>
           {navigation.map((m) => (
@@ -172,14 +159,17 @@ export default function Layout() {
               )}{m.id === 'mascot' && mascot.data?.submission_until && (
                 <Countdown until={mascot.data.submission_until} label="До закрытия формы" />
               )}</span>
-              {unvisited.includes(m) && (
-                <span className="season-new" role="img" aria-label="Новый сезон" />
+              {(unread.includes(m.id) || unvisited.includes(m)) && (
+                <span className="season-new" role="img" aria-label={unread.includes(m.id) ? 'Обновление раздела' : 'Новый сезон'} />
               )}
             </NavLink>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          {environment.data?.local && <LocalProfiles profiles={environment.data.profiles ?? []} />}
+          {environment.data?.local && <>
+            <span className="dev-label">Локальный стенд</span>
+            <LocalProfiles profiles={environment.data.profiles ?? []} />
+          </>}
           {me.data.is_admin && (
             <Link className="nav-item" to={adminMode ? '/events' : '/admin/events'}>
               <ArrowLeftRight size={20} strokeWidth={1.7} />
@@ -204,45 +194,25 @@ export default function Layout() {
         </div>
       </aside>
       <div className="workspace">
-        <header className="topbar">
-          <div>
-            <button
-              ref={menuButton}
-              className="icon-button mobile-only menu-toggle"
-              aria-label={unvisited.length ? 'Открыть меню, есть новые сезоны' : 'Открыть меню'}
-              aria-controls="navigation"
-              aria-expanded={open}
-              onClick={() => setOpen(true)}
-            >
-              <Menu size={22} />
-              {unvisited.length > 0 && <span className="season-new" aria-hidden="true" />}
-            </button>
-            <Link className="breadcrumb" to={current?.path ?? home}>
-              {current?.label || 'Обзор'}
-            </Link>
-          </div>
-          <div>
-            {environment.data?.local && (
-              <span
-                className="dev-label"
-                title="Изолированная локальная база с демонстрационными данными"
-              >
-                Локальный стенд
-              </span>
-            )}
-            <button
-              className="icon-button"
-              aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            >
-              {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
-            </button>
-          </div>
-        </header>
+        {parentSection && (
+          <header className="topbar">
+            <div>
+              {drawerToggle}
+              <Link className="breadcrumb" to={parentSection.path}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {parentSection.label}
+              </Link>
+            </div>
+          </header>
+        )}
         <main id="main-content" className="page-content">
+            {!parentSection && drawerToggle}
             <AdministratorContext.Provider value={me.data.telegram_id}>
               <Suspense fallback={<Loading />}>
                 <Outlet context={{ local: environment.data?.local === true }} />
+                {current?.updateVersion && unread.includes(current.id) &&
+                  matchPath(current.path, location.pathname) &&
+                  <SectionUpdateVisit user={me.data.telegram_id} panel={current} />}
               </Suspense>
             </AdministratorContext.Provider>
         </main>

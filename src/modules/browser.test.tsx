@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -37,6 +37,26 @@ function mount(element: React.ReactNode, route = '/', staleTime = 0) {
 }
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
+
+it.each([
+  [EventsPage, 'Начало с', 'starts_from', 'starts_to'],
+  [FeedbackPage, 'Отзывы с', 'from', 'to'],
+] as const)('includes the full Moscow day in the %s date filter', async (Page, label, from, to) => {
+  const fetcher = vi.fn(async (_url: string) =>
+    json({ items: [], page: { number: 1, size: 10, total_items: 0, total_pages: 0 } }))
+  vi.stubGlobal('fetch', fetcher)
+  mount(<Page />, '/?' + to + '=2026-12-30T21:00:00Z')
+  const last = screen.getByLabelText<HTMLInputElement>('До (включая)')
+  expect(last.value).toBe('2026-12-30')
+  fireEvent.change(screen.getByLabelText(label), { target: { value: '2026-12-31' } })
+  fireEvent.change(last, { target: { value: '2026-12-31' } })
+  await waitFor(() => {
+    const params = new URL(fetcher.mock.calls.at(-1)![0], 'http://localhost').searchParams
+    expect(params.get(from)).toBe('2026-12-31T00:00:00+03:00')
+    expect(params.get(to)).toBe('2027-01-01T00:00:00+03:00')
+  })
+  expect(last.value).toBe('2026-12-31')
+})
 
 it('searches feedback for zero without forwarding a stale zero ID filter', async () => {
   const fetcher = vi.fn(async (_input: string) =>

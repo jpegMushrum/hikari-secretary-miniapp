@@ -17,7 +17,11 @@ import {
 import { ApiError } from './shared/api'
 import './styles.css'
 import { initializeTelegram, openSeasonFromLaunch } from './app/telegram'
+import { initializeFontPreset } from './modules/settings/fontPreset'
+import { initializeTheme } from './modules/settings/theme'
 
+initializeFontPreset()
+initializeTheme()
 const client = new QueryClient({
   defaultOptions: {
     queries: {
