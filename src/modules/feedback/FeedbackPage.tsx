@@ -4,6 +4,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import type { Feedback } from '../../shared/api'
 import { PageHeader, SearchInput, SelectFilter } from '../../shared/components'
 import { DataTable, useList } from '../../shared/table'
+import { useCardNavigation } from '../../shared/cardNavigation'
 import { dateTime } from '../../shared/format'
 import { TelegramMentions } from '../../shared/TelegramLink'
 import './feedback-preview.css'
@@ -20,6 +21,7 @@ export default function FeedbackPage() {
     'from',
     'to',
   ])
+  const { openCard } = useCardNavigation(!list.query.isPending)
   const columns: ColumnDef<Feedback, unknown>[] = [
     { accessorKey: 'id', header: 'ID' },
     {
@@ -35,7 +37,7 @@ export default function FeedbackPage() {
             className="feedback-open"
             aria-label={'Открыть отзыв №' + row.original.id}
             to={'/admin/feedback/' + row.original.id}
-            state={{ from: location.pathname + location.search }}
+            onClick={openCard}
           >
             →
           </Link>

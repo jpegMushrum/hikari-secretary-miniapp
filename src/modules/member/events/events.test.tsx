@@ -75,12 +75,19 @@ it('shares the events table layout, limits member filters and keeps the selected
   )
   expect(screen.queryByRole('button', { name: 'Черновики' })).toBeNull()
   expect(screen.queryByRole('columnheader', { name: 'Посетили' })).toBeNull()
-  await user.click(await screen.findByRole('link', { name: /День клуба/ }))
+  const meetingLink = await screen.findByRole('link', { name: /День клуба/ })
+  document.documentElement.scrollTop = 320
+  meetingLink.closest('.table-scroll')!.scrollLeft = 70
+  await user.click(meetingLink)
   await screen.findByText('Приглашаем друзей клуба!')
+  expect(document.documentElement.scrollTop).toBe(0)
   expect(screen.getByRole('link', { name: /Открыть в Telegram/ }).getAttribute('href')).toBe(
     meeting.announcement_url,
   )
   await user.click(screen.getByRole('link', { name: 'К мероприятиям' }))
+  await screen.findByRole('link', { name: /День клуба/ })
+  expect(document.documentElement.scrollTop).toBe(320)
+  expect(document.querySelector('.table-scroll')!.scrollLeft).toBe(70)
   expect(
     screen.getByRole('button', { name: 'Я зарегистрирован' }).getAttribute('aria-pressed'),
   ).toBe('true')

@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useParams, useLocation, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type Publication } from '../../shared/api'
-import { BackLink, PageHeader, Loading, ErrorState, Status } from '../../shared/components'
+import { PageHeader, Loading, ErrorState, Status } from '../../shared/components'
+import { useCardNavigation } from '../../shared/cardNavigation'
 import { PublicationPreview } from './PublicationPreview'
 import { EventScheduleFields } from '../events/EventTemplates'
 import { dateTime, moscowInput } from '../../shared/format'
@@ -27,17 +28,18 @@ export default function PublicationDetail() {
         ? 3000
         : false,
   })
-  if (query.isPending) return <Loading />
-  if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />
+  const { returnToList } = useCardNavigation(!query.isPending)
+  const back = { to: location.state?.from || '/admin/events/drafts', label: 'Назад к списку', onClick: returnToList }
   return (
     <>
-      <BackLink to={location.state?.from || '/admin/events/drafts'}>Анонсы и черновики</BackLink>
-      <PageHeader
+      <PageHeader back={back}
         title={'Анонс #' + id}
         description="Текст и оформление подготовлены в Telegram."
-        action={<Status value={query.data.status} />}
+        action={query.data && <Status value={query.data.status} />}
       />
-      <div className="publication-workspace">
+      {query.isPending ? <Loading /> : query.error ? (
+        <ErrorState error={query.error} retry={() => void query.refetch()} />
+      ) : <div className="publication-workspace">
         <section>
           <h2>Предпросмотр</h2>
           <PublicationPreview publication={query.data} />
@@ -46,7 +48,7 @@ export default function PublicationDetail() {
           </p>
         </section>
         <Settings key={query.data.id + ':' + query.data.status} publication={query.data} />
-      </div>
+      </div>}
     </>
   )
 }

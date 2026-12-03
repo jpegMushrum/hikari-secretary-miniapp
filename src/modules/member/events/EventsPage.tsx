@@ -1,3 +1,4 @@
+import { useCardNavigation } from '../../../shared/cardNavigation'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ArrowUpRight } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -15,6 +16,7 @@ export default function MemberEventsPage() {
     ['view'],
     'member',
   )
+  const { openCard } = useCardNavigation(!list.query.isPending)
   const columns: ColumnDef<MemberEvent, unknown>[] = [
     { accessorKey: 'id', header: 'ID' },
     {
@@ -24,6 +26,7 @@ export default function MemberEventsPage() {
       cell: ({ row }) => (
         <Link
           className="row-link"
+          onClick={openCard}
           to={'/events/' + row.original.id}
           state={{ from: location.pathname + location.search }}
         >

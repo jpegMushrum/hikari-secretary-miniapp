@@ -1,3 +1,4 @@
+import { useCardNavigation } from '../../shared/cardNavigation'
 import { DateRangeFilters } from '../../shared/DateRangeFilters'
 import { Link, useLocation } from 'react-router-dom'
 import { Plus, ArrowUpRight } from 'lucide-react'
@@ -22,6 +23,7 @@ export default function EventsPage() {
     'starts_from',
     'starts_to',
   ])
+  const { openCard } = useCardNavigation(!list.query.isPending)
   const columns: ColumnDef<WorkspaceItem, unknown>[] = [
     { accessorKey: 'id', header: 'ID' },
     {
@@ -31,6 +33,7 @@ export default function EventsPage() {
       cell: ({ row }) => (
         <Link
           className="row-link"
+          onClick={openCard}
           to={
             row.original.kind === 'draft'
               ? '/admin/publications/' + row.original.publication_id

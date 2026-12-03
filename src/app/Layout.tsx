@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowLeftRight, Menu } from 'lucide-react'
+import { ArrowLeftRight, Menu } from 'lucide-react'
 import clubLogo from './hikari-logo.svg'
 import { modules, memberModules } from './modules'
 import { hikariRelease, version } from '../../package.json'
@@ -199,7 +199,6 @@ export default function Layout() {
             <div>
               {drawerToggle}
               <Link className="breadcrumb" to={parentSection.path}>
-                <ArrowLeft size={16} aria-hidden="true" />
                 {parentSection.label}
               </Link>
             </div>

@@ -3,7 +3,8 @@ import { useLocation, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PublicationPreview } from '../publications/PublicationPreview'
 import { api, type AIJob, type AITopicVersion, type Page, type Publication } from '../../shared/api'
-import { BackLink, ErrorState, Loading, PageHeader, SelectFilter } from '../../shared/components'
+import { ErrorState, Loading, PageHeader, SelectFilter } from '../../shared/components'
+import { useCardNavigation } from '../../shared/cardNavigation'
 import { dateTime } from '../../shared/format'
 import { PublicationStatus, topicTitle } from './AIJobStatus'
 
@@ -22,9 +23,7 @@ export default function AIJobDetail() {
         : false
     },
   })
-  useEffect(() => {
-    document.documentElement.scrollTop = 0
-  }, [id])
+  const { returnToList } = useCardNavigation(!query.isPending)
   const job = query.data
   useEffect(() => {
     if (!job) return
@@ -37,7 +36,7 @@ export default function AIJobDetail() {
   }, [client, job])
   return (
     <>
-      <BackLink to={location.state?.from || '/admin/ai'}>На главную</BackLink>
+      <PageHeader title="Предпросмотр публикации" back={{ to: location.state?.from || '/admin/ai', label: 'К истории ИИ', onClick: returnToList }} />
       {query.isPending ? (
         <Loading />
       ) : query.error ? (
@@ -45,7 +44,6 @@ export default function AIJobDetail() {
       ) : (
         job && (
           <>
-            <PageHeader title="Предпросмотр публикации" />
             <dl className="topic-meta">
               <dt>Публикация</dt>
               <dd><PublicationStatus job={job} /></dd>

@@ -1,16 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation } from 'react-router-dom'
+import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { api, ApiError, type AISettings, type AIJob } from '../../shared/api'
 import { PageHeader, ErrorState, Loading, SelectFilter } from '../../shared/components'
 import { DataTable, useList } from '../../shared/table'
+import { useCardNavigation } from '../../shared/cardNavigation'
 import { dateTime } from '../../shared/format'
 import { GenerationStatus, PublicationStatus, topicTitle } from './AIJobStatus'
 import { AutomationControls } from './AutomationControls'
 
 export default function AIPage() {
-  const location = useLocation()
   const client = useQueryClient()
   const settings = useQuery({
     queryKey: ['ai-settings'],
@@ -37,6 +37,11 @@ export default function AIPage() {
     },
   })
   const list = useList<AIJob>('/ai/history', { sort: 'scheduled_for', order: 'desc' }, ['status'])
+  const pendingControls = useIsFetching({
+    predicate: q => q.state.status === 'pending' &&
+      (q.queryKey[0] === 'ai-latest' || q.queryKey[0] === '/ai/automation'),
+  })
+  const { openCard } = useCardNavigation(!list.query.isPending && !settings.isPending && !pendingControls)
   const columns: ColumnDef<AIJob, unknown>[] = [
     { accessorKey: 'id', header: 'ID' },
     {
@@ -48,7 +53,7 @@ export default function AIPage() {
         <Link
           className="text-link"
           to={'/admin/ai/history/' + row.original.id}
-          state={{ from: location.pathname + location.search }}
+          onClick={openCard}
         >
           {topicTitle(row.original)}
         </Link>

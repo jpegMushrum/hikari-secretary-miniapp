@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PeoplePage from './people/PeoplePage'
 import FeedbackPage from './feedback/FeedbackPage'
+import FeedbackDetail from './feedback/FeedbackDetail'
 import PublicationDetail from './publications/PublicationDetail'
 import EventDetail from './events/EventDetail'
 import EventsPage from './events/EventsPage'
@@ -29,6 +30,7 @@ function mount(element: React.ReactNode, route = '/', staleTime = 0) {
         <Routes>
           <Route path="*" element={element} />
           <Route path="/admin/ai/history/:id" element={<AIJobDetail />} />
+          <Route path="/admin/feedback/:id" element={<FeedbackDetail />} />
           <Route path="/admin/publications/:id" element={element} />
         </Routes>
       </MemoryRouter>
@@ -89,6 +91,29 @@ it('sorts feedback by the displayed subject in both directions and keeps the eve
       expect(params.get('event_id')).toBe('42')
     })
   }
+})
+
+it('returns from a feedback card to the filtered page and restores both scroll positions', async () => {
+  const user = userEvent.setup()
+  const feedback = { id: 8, person_id: 3, author_name: 'Аня', text: 'Текст отзыва', event_id: 42, event_title: 'День клуба', created_at: '2026-12-01T12:00:00Z' }
+  const fetcher = vi.fn(async (url: string) => url.endsWith('/feedback/8')
+    ? json(feedback)
+    : json({ items: [feedback], page: { number: 2, size: 10, total_items: 11, total_pages: 2 } }))
+  vi.stubGlobal('fetch', fetcher)
+  mount(<FeedbackPage />, '/admin/feedback?event_id=42&page=2')
+  const link = await screen.findByRole('link', { name: 'Открыть отзыв №8' })
+  document.documentElement.scrollTop = 320
+  link.closest('.table-scroll')!.scrollLeft = 64
+  await user.click(link)
+  await screen.findByRole('heading', { name: 'День клуба' })
+  expect(document.documentElement.scrollTop).toBe(0)
+  await user.click(screen.getByRole('link', { name: 'К отзывам' }))
+  const restored = await screen.findByRole('link', { name: 'Открыть отзыв №8' })
+  expect(document.documentElement.scrollTop).toBe(320)
+  expect(restored.closest('.table-scroll')!.scrollLeft).toBe(64)
+  const params = new URL(fetcher.mock.calls.at(-1)![0], 'http://localhost').searchParams
+  expect(params.get('event_id')).toBe('42')
+  expect(params.get('page')).toBe('2')
 })
 
 it('people table sends server sorting/filtering/pagination and persists column choices', async () => {
@@ -317,6 +342,7 @@ it('distinguishes queued, delivered and historical AI publications and opens a d
   await user.click(screen.getByRole('button', { name: 'Публикация' }))
   await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('sort=publication_status'))
   document.documentElement.scrollTop = 600
+  screen.getByRole('table').closest('.table-scroll')!.scrollLeft = 72
   await user.click(screen.getByRole('link', { name: '花見' }))
   await screen.findByRole('heading', { level: 1, name: 'Предпросмотр публикации' })
   const preview = await screen.findByRole('article', { name: 'Предпросмотр анонса' })
@@ -334,9 +360,11 @@ it('distinguishes queued, delivered and historical AI publications and opens a d
   expect(screen.queryByRole('table')).toBeNull()
   expect(document.documentElement.scrollTop).toBe(0)
   expect(screen.getByText('Опубликовано')).toBeTruthy()
-  await user.click(screen.getByRole('link', { name: 'На главную' }))
+  await user.click(screen.getByRole('link', { name: 'К истории ИИ' }))
   await screen.findByRole('table')
   await waitFor(() => expect(screen.getAllByText('Опубликовано')).toHaveLength(2))
+  expect(document.documentElement.scrollTop).toBe(600)
+  expect(screen.getByRole('table').closest('.table-scroll')!.scrollLeft).toBe(72)
   expect(screen.queryByText('В очереди')).toBeNull()
   const lastRequest = new URL(
     fetcher.mock.calls.filter(([url]) => url.includes('/history?')).at(-1)![0],
@@ -352,7 +380,7 @@ it('opens the AI detail directly and keeps navigation when the job cannot be fou
   mount(<AIPage />, '/admin/ai/history/100')
   await screen.findByRole('alert')
   expect(fetcher).toHaveBeenCalledTimes(1)
-  expect(screen.getByRole('link', { name: 'На главную' }).getAttribute('href')).toBe('/admin/ai')
+  expect(screen.getByRole('link', { name: 'К истории ИИ' }).getAttribute('href')).toBe('/admin/ai')
 })
 
 it('browses all AI material versions and restores the queued publication preview', async () => {

@@ -1,10 +1,10 @@
+import { useCardNavigation } from '../../shared/cardNavigation'
 import { useState, useContext } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
 import { api, ApiError, type ClubEvent, type Participant, type Publication } from '../../shared/api'
 import {
-  BackLink,
   PageHeader,
   ErrorState,
   Loading,
@@ -18,6 +18,7 @@ import { PublicationPreview } from '../publications/PublicationPreview'
 
 export default function EventDetail() {
   const { id } = useParams()
+  const { state } = useLocation()
   const client = useQueryClient()
   const admin = useContext(AdministratorContext)
   const preferenceKey = 'hikari.participant-view.' + admin
@@ -54,6 +55,9 @@ export default function EventDetail() {
     'is_itmo_student',
     'is_russian_citizen',
   ])
+  const { openCard, returnToList } = useCardNavigation(
+    !event.isPending && (!event.data?.publication_id || !publication.isPending) && !list.query.isPending,
+  )
   const cancel = useMutation({
     mutationFn: () => api('/events/' + id + '/cancel', { method: 'POST' }),
     onSuccess: () => {
@@ -145,10 +149,9 @@ export default function EventDetail() {
   const e = event.data
   return (
     <>
-      <BackLink to="/admin/events">На главную</BackLink>
-      <PageHeader
+      <PageHeader className="event-detail-heading" back={{ to: state?.from || '/admin/events', label: 'К мероприятиям', onClick: returnToList }}
         title={e.title}
-        description={dateTime(e.starts_at) + ' — ' + dateTime(e.ends_at)}
+        description={`С ${dateTime(e.starts_at)} До ${dateTime(e.ends_at)}`}
         action={<Status value={e.status} />}
       />
       <div className="metrics">
@@ -204,7 +207,7 @@ export default function EventDetail() {
           <ErrorState error={publication.error} retry={() => void publication.refetch()} />
         ))}
       {publication.data && (
-        <details className="publication-preview">
+        <details id="event-announcement" className="publication-preview">
           <summary>
             Анонс мероприятия{' '}
             <span className="inline-status">
@@ -212,7 +215,7 @@ export default function EventDetail() {
             </span>
           </summary>
           <PublicationPreview publication={publication.data} />
-          <Link className="text-link" to={'/admin/publications/' + publication.data.id}>
+          <Link className="text-link" to={'/admin/publications/' + publication.data.id} onClick={openCard}>
             Настройки публикации →
           </Link>
           <ul className="publication-deliveries">

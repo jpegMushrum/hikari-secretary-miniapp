@@ -8,7 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   flexRender,
@@ -114,6 +114,7 @@ export function useList<T>(
   filters: string[],
   scope: 'admin' | 'member' = 'admin',
 ) {
+  const { state } = useLocation()
   const [params, setParams] = useSearchParams()
   const page = positiveInteger(params.get('page'), 1)
   const size = [10, 20, 30].includes(Number(params.get('page_size')))
@@ -152,9 +153,9 @@ export function useList<T>(
           if (key !== 'page') next.delete('page')
           return next
         },
-        { replace: true },
+        { replace: true, state },
       ),
-    [setParams],
+    [setParams, state],
   )
   const setSort = (field: string) =>
     setParams(
@@ -165,7 +166,7 @@ export function useList<T>(
         next.delete('page')
         return next
       },
-      { replace: true },
+      { replace: true, state },
     )
   return {
     query,
@@ -176,7 +177,7 @@ export function useList<T>(
     order,
     set,
     setSort,
-    reset: () => setParams({}, { replace: true }),
+    reset: () => setParams({}, { replace: true, state }),
   }
 }
 

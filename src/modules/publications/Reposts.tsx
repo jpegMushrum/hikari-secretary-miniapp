@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type MouseEventHandler } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Publication, type Repost } from '../../shared/api'
@@ -285,12 +285,19 @@ export function PublicationReposts({ publication }: { publication: Publication }
 
 type QueueItem = Repost & { publication_id: number; title: string }
 
-export function RepostQueue() {
-  const queue = useQuery({
+export function useRepostQueue(enabled: boolean) {
+  return useQuery({
     queryKey: ['reposts'],
     queryFn: ({ signal }) => api<{ items: QueueItem[] }>('/publications/reposts', { signal }),
     refetchInterval: 15000,
+    enabled,
   })
+}
+
+export function RepostQueue({ queue, openCard }: {
+  queue: ReturnType<typeof useRepostQueue>
+  openCard: MouseEventHandler<HTMLAnchorElement>
+}) {
   if (queue.isPending) return <Loading />
   if (queue.error) return <ErrorState error={queue.error} retry={() => void queue.refetch()} />
   return (
@@ -298,7 +305,7 @@ export function RepostQueue() {
       {queue.data.items.length === 0 && <p>Запланированных репостов нет.</p>}
       {queue.data.items.map((item) => (
         <div className="repost-row" key={item.id}>
-          <Link className="text-link" to={'/admin/publications/' + item.publication_id}>
+          <Link className="text-link" to={'/admin/publications/' + item.publication_id} onClick={openCard}>
             {item.title || 'Анонс №' + item.publication_id}
           </Link>
           <DeliverySummary

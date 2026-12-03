@@ -1,21 +1,30 @@
 import { AlertCircle, ArrowLeft, RefreshCw, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { statuses } from './format'
 
 export function PageHeader({
+  className = '',
   title,
+  back,
   description,
   action,
 }: {
+  className?: string
   title: string
+  back?: { to: string; label: string; onClick?: MouseEventHandler<HTMLAnchorElement> }
   description?: string
   action?: ReactNode
 }) {
   return (
-    <header className="page-heading">
+    <header className={`page-heading ${className}`.trimEnd()}>
       <div>
-        <h1>{title}</h1>
+        <div className="page-title-row">
+          {back && <Link className="icon-button title-back" to={back.to} onClick={back.onClick} aria-label={back.label} title={back.label}>
+            <ArrowLeft size={20} aria-hidden="true" />
+          </Link>}
+          <h1>{title}</h1>
+        </div>
         {description && <p>{description}</p>}
       </div>
       {action}
@@ -68,14 +77,6 @@ export function Status({
       <span aria-hidden="true" />
       {!compact && text}
     </span>
-  )
-}
-export function BackLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link className="back-link" to={to}>
-      <ArrowLeft size={16} />
-      {children}
-    </Link>
   )
 }
 export function SearchInput({

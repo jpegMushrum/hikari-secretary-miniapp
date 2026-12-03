@@ -1,0 +1,37 @@
+/* The root snapshots capture the visible scroll position on each page. Clip both
+   the moving images and their stationary frame at the edge of the workspace. */
+:root[data-card-slide] {
+  --card-slide-distance: calc(100% - var(--card-slide-inset));
+}
+:root[data-card-slide='back'] {
+  --card-slide-distance: calc(var(--card-slide-inset) - 100%);
+}
+:root[data-card-slide] .sidebar {
+  view-transition-name: card-sidebar;
+}
+:root[data-card-slide]::view-transition-group(card-sidebar),
+:root[data-card-slide]::view-transition-new(card-sidebar) {
+  animation: none;
+}
+:root[data-card-slide]::view-transition-old(card-sidebar) {
+  display: none;
+}
+:root[data-card-slide]::view-transition-group(root) {
+  clip-path: inset(0 0 0 var(--card-slide-inset));
+  animation: none;
+}
+:root[data-card-slide]::view-transition-old(root),
+:root[data-card-slide]::view-transition-new(root) {
+  clip-path: inset(0 0 0 var(--card-slide-inset));
+  mix-blend-mode: normal;
+  animation: card-page-out 192ms ease-in-out both;
+}
+:root[data-card-slide]::view-transition-new(root) {
+  animation-name: card-page-in;
+}
+@keyframes card-page-out {
+  to { transform: translateX(calc(-1 * var(--card-slide-distance))); }
+}
+@keyframes card-page-in {
+  from { transform: translateX(var(--card-slide-distance)); }
+}

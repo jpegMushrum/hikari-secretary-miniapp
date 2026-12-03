@@ -1,10 +1,10 @@
-import { Link, useLocation } from 'react-router-dom'
-import { useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, useList } from '../../shared/table'
-import { BackLink, PageHeader, SelectFilter, Status } from '../../shared/components'
+import { PageHeader, SelectFilter, Status } from '../../shared/components'
 import { dateTime } from '../../shared/format'
-import { RepostQueue } from './Reposts'
+import { useCardNavigation } from '../../shared/cardNavigation'
+import { RepostQueue, useRepostQueue } from './Reposts'
 
 type Item = {
   id: number
@@ -16,9 +16,10 @@ type Item = {
 export default function PublicationsPage() {
   const location = useLocation(),
     list = useList<Item>('/publications', { sort: 'created_at', order: 'desc' }, ['status'])
-  const [showQueue, setShowQueue] = useState(
-    () => new URLSearchParams(location.search).get('view') === 'reposts',
-  )
+  const [params, setParams] = useSearchParams()
+  const showQueue = params.get('view') === 'reposts'
+  const queue = useRepostQueue(showQueue)
+  const { openCard } = useCardNavigation(!list.query.isPending && (!showQueue || !queue.isPending))
   const columns: ColumnDef<Item, unknown>[] = [
     { accessorKey: 'id', header: 'ID' },
     {
@@ -30,7 +31,7 @@ export default function PublicationsPage() {
         <Link
           className="feedback-preview"
           to={'/admin/publications/' + row.original.id}
-          state={{ from: location.pathname + location.search }}
+          onClick={openCard}
         >
           {row.original.text || 'Анонс #' + row.original.id}
         </Link>
@@ -50,18 +51,24 @@ export default function PublicationsPage() {
   ]
   return (
     <>
-      <BackLink to="/admin/events">Мероприятия</BackLink>
-      <PageHeader
+      <PageHeader back={{ to: '/admin/events', label: 'К мероприятиям' }}
         title="Анонсы и черновики"
         description="Отправьте или перешлите анонс боту. В ответ он предложит открыть черновик здесь или продолжить в чате."
       />
       <details
         className="publication-preview"
         open={showQueue}
-        onToggle={(e) => setShowQueue(e.currentTarget.open)}
+        onToggle={e => {
+          const open = e.currentTarget.open
+          if (open === showQueue) return
+          const next = new URLSearchParams(params)
+          if (open) next.set('view', 'reposts')
+          else next.delete('view')
+          setParams(next, { replace: true, state: location.state })
+        }}
       >
         <summary>Очередь репостов</summary>
-        {showQueue && <RepostQueue />}
+        {showQueue && <RepostQueue queue={queue} openCard={openCard} />}
       </details>
       <div className="toolbar">
         <SelectFilter

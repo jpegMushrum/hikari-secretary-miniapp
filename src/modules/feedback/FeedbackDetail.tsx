@@ -1,22 +1,24 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type FeedbackDetail as Detail } from '../../shared/api'
-import { BackLink, ErrorState, Loading, PageHeader } from '../../shared/components'
+import { ErrorState, Loading, PageHeader } from '../../shared/components'
+import { useCardNavigation } from '../../shared/cardNavigation'
 import { TelegramLink, TelegramMentions } from '../../shared/TelegramLink'
 import { dateTime } from '../../shared/format'
 export default function FeedbackDetail() {
   const { id } = useParams()
+  const { state } = useLocation()
   const query = useQuery({
     queryKey: ['feedback', id],
     queryFn: ({ signal }) => api<Detail>('/feedback/' + id, { signal }),
   })
+  const { returnToList } = useCardNavigation(!query.isPending)
   if (query.isPending) return <Loading />
   if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />
   const f = query.data
   return (
     <>
-      <BackLink to="/admin/feedback">На главную</BackLink>
-      <PageHeader title={f.event_title || 'Отзыв о клубе'} description={dateTime(f.created_at)} />
+      <PageHeader back={{ to: state?.from || '/admin/feedback', label: 'К отзывам', onClick: returnToList }} title={f.event_title || 'Отзыв о клубе'} description={dateTime(f.created_at)} />
       <div className="feedback-author">
         <span className="avatar">{(f.full_name || '?').slice(0, 1)}</span>
         <div>

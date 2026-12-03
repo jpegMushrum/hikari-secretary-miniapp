@@ -1,9 +1,10 @@
+import { useCardNavigation } from '../../../shared/cardNavigation'
 import { useState } from 'react'
 import { ReminderPicker } from './ReminderPicker'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router-dom'
 import { ApiError, memberApi } from '../../../shared/api'
-import { BackLink, ErrorState, Loading, PageHeader, Status } from '../../../shared/components'
+import { ErrorState, Loading, PageHeader, Status } from '../../../shared/components'
 import { dateTime } from '../../../shared/format'
 import { TelegramMentions } from '../../../shared/TelegramLink'
 import { PublicationPreview, safeLink } from '../../publications/PublicationPreview'
@@ -28,16 +29,17 @@ function EventPage({ id }: { id: string }) {
     queryFn: ({ signal }) => memberApi<EventCard>('/events/' + id, { signal }),
     refetchInterval: 30000,
   })
+  const { returnToList } = useCardNavigation(!event.isPending)
   const accessLost = event.error instanceof ApiError && [401, 403, 404].includes(event.error.status)
   return (
     <>
-      <BackLink to={from}>К мероприятиям</BackLink>
+      {(event.isPending || event.error) && <PageHeader title="Мероприятие" back={{ to: from, label: 'К мероприятиям', onClick: returnToList }} />}
       {event.isPending ? (
         <Loading />
       ) : event.error ? (
         <ErrorState error={event.error} retry={() => void event.refetch()} />
       ) : (
-        <MemberEvent event={event.data} onFirstVisit={setFirstVisitAdmin} />
+        <MemberEvent returnToList={returnToList} from={from} event={event.data} onFirstVisit={setFirstVisitAdmin} />
       )}
       {firstVisitAdmin && !accessLost && (
         <MemberModal title="Вы зарегистрированы" onClose={() => setFirstVisitAdmin(null)}>
@@ -53,7 +55,7 @@ function EventPage({ id }: { id: string }) {
   )
 }
 
-function MemberEvent({ event, onFirstVisit }: { event: EventCard; onFirstVisit: (username: string) => void }) {
+function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList: ReturnType<typeof useCardNavigation>['returnToList']; from: string; event: EventCard; onFirstVisit: (username: string) => void }) {
   const client = useQueryClient()
   const [registration, setRegistration] = useState<{ minutes: number | null } | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -116,8 +118,10 @@ function MemberEvent({ event, onFirstVisit }: { event: EventCard; onFirstVisit: 
   return (
     <>
       <PageHeader
+        className="event-detail-heading"
+        back={{ to: from, label: 'К мероприятиям', onClick: returnToList }}
         title={event.title}
-        description={dateTime(event.starts_at) + ' — ' + dateTime(event.ends_at)}
+        description={`С ${dateTime(event.starts_at)} До ${dateTime(event.ends_at)}`}
         action={<Status value={event.status} />}
       />
       <p className="member-personal-status">
