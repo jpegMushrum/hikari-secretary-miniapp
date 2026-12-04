@@ -333,6 +333,8 @@ it('uses off when the preferred interval is unavailable, then manages the regist
   expect(selector.textContent).toContain('1 час')
   await user.click(screen.getByRole('button', { name: 'Отменить регистрацию' }))
   await screen.findByText('Не зарегистрирован')
+  expect(screen.getByText('Регистрация отменена').getAttribute('role')).toBe('status')
+  expect(screen.queryByText('Вы зарегистрированы')).toBeNull()
   expect(requests).toEqual([
     ['POST', { reminder_offset_minutes: null }],
     ['PATCH', { reminder_offset_minutes: 60 }],

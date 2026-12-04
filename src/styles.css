@@ -1368,8 +1368,10 @@ legend {
 .success-toast {
   --toast-top: calc(.75rem + max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
   position: fixed;
-  left: 50%;
-  top: var(--toast-top);
+  inset: var(--toast-top) auto auto 50%;
+  margin: 0;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   transform: translateX(-50%);
   z-index: 35;
   padding: .75rem 1.5rem;

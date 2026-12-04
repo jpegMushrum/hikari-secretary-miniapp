@@ -1,5 +1,5 @@
 import { useCardNavigation } from '../../../shared/cardNavigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ReminderPicker } from './ReminderPicker'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -56,17 +56,30 @@ function EventPage({ id }: { id: string }) {
   )
 }
 
+function RegistrationToast({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // The first-visit dialog can open in the same commit. Show the toast above it.
+    const frame = requestAnimationFrame(() => ref.current?.showPopover?.())
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return createPortal(
+    <div ref={ref} popover="manual" className="success-toast" role="status">{message}</div>,
+    document.body,
+  )
+}
+
 function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList: ReturnType<typeof useCardNavigation>['returnToList']; from: string; event: EventCard; onFirstVisit: (username: string) => void }) {
   const client = useQueryClient()
   const [registration, setRegistration] = useState<{ minutes: number | null } | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackSent, setFeedbackSent] = useState(false)
-  const [registeredNotice, setRegisteredNotice] = useState(false)
+  const [registrationNotice, setRegistrationNotice] = useState<string | null>(null)
   useEffect(() => {
-    if (!registeredNotice) return
-    const timer = window.setTimeout(() => setRegisteredNotice(false), 2000)
+    if (!registrationNotice) return
+    const timer = window.setTimeout(() => setRegistrationNotice(null), 2000)
     return () => window.clearTimeout(timer)
-  }, [registeredNotice])
+  }, [registrationNotice])
   const base = '/events/' + event.id
   const change = useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: string; body?: object }) =>
@@ -75,7 +88,7 @@ function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList
         ...(body && { body: JSON.stringify(body) }),
       }),
     onSuccess: (result, { path, method }) => {
-      if (path === '/registration') setRegisteredNotice(method === 'POST')
+      if (path === '/registration') setRegistrationNotice(method === 'POST' ? 'Вы зарегистрированы' : 'Регистрация отменена')
       setRegistration(null)
       if (result?.first_visit_admin_username) onFirstVisit(result.first_visit_admin_username)
     },
@@ -161,9 +174,7 @@ function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList
           {reminder.error && <ErrorState error={reminder.error} />}
         </section>
       )}
-      {registeredNotice && createPortal(
-        <div className="success-toast" role="status">Вы зарегистрированы</div>, document.body,
-      )}
+      {registrationNotice && <RegistrationToast key={registrationNotice} message={registrationNotice} />}
       {event.can_mark_attendance && (
         <section className="member-event-actions">
           <h2>Вы были на встрече?</h2>
