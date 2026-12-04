@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { unstable_HistoryRouter as HistoryRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createCardHistory } from '../../../shared/cardNavigation'
+import Layout from '../../../app/Layout'
 import EventsPage from './EventsPage'
 import EventDetail from './EventDetail'
 import type { EventCard } from './model'
@@ -91,6 +93,70 @@ it('shares the events table layout, limits member filters and keeps the selected
   expect(
     screen.getByRole('button', { name: 'Я зарегистрирован' }).getAttribute('aria-pressed'),
   ).toBe('true')
+})
+
+it.each(['system', 'telegram'] as const)('slides back once with %s Back and restores the filtered list', async source => {
+  const callbacks = new Set<() => void>()
+  vi.stubGlobal('Telegram', { WebApp: { initData: 'test', BackButton: {
+    show: vi.fn(), hide: vi.fn(),
+    onClick: (back: () => void) => callbacks.add(back),
+    offClick: (back: () => void) => callbacks.delete(back),
+  } } })
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  const transitions: { direction?: string; title: string | null }[] = []
+  Object.defineProperty(document, 'startViewTransition', { configurable: true, value: (update: () => Promise<void>) => {
+    transitions.push({ direction: document.documentElement.dataset.cardSlide, title: document.querySelector('h1')?.textContent ?? null })
+    const finished = Promise.resolve().then(update)
+    return { ready: finished, finished, skipTransition() {} }
+  } })
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('/me')) return json({ telegram_id: 1, first_name: 'Аня', is_admin: false })
+    if (url === '/api/dev/context') return json({ local: false })
+    if (url.endsWith('/visibility')) return json({ visible: false })
+    if (url.endsWith('/events/5')) return json(meeting)
+    if (url.startsWith('/api/v1/member/events?')) return json({
+      items: [meeting], page: { number: 1, size: 10, total_items: 1, total_pages: 1 },
+    })
+    throw new Error(url)
+  })
+  window.history.replaceState(null, '', '/events?view=registered')
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><HistoryRouter history={createCardHistory()}>
+      <Routes><Route element={<Layout />}>
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/events/:id" element={<EventDetail />} />
+      </Route></Routes>
+    </HistoryRouter></QueryClientProvider>)
+    const meetingLink = await screen.findByRole('link', { name: /День клуба/ })
+    const originalUrl = window.location.href
+    document.documentElement.scrollTop = 320
+    meetingLink.closest('.table-scroll')!.scrollLeft = 70
+    await userEvent.setup().click(meetingLink)
+    await screen.findByRole('heading', { name: meeting.title })
+    await waitFor(() => expect(document.documentElement.dataset.cardSlide).toBeUndefined())
+    const historyLength = window.history.length
+    if (source === 'system') window.history.back()
+    else {
+      expect(callbacks.size).toBe(1)
+      act(() => callbacks.forEach(back => back()))
+    }
+    const restored = await screen.findByRole('link', { name: /День клуба/ })
+    expect(transitions).toEqual([
+      { direction: 'forward', title: 'Мероприятия' }, { direction: 'back', title: meeting.title },
+    ])
+    expect(window.location.href).toBe(originalUrl)
+    expect(screen.getByRole('button', { name: 'Я зарегистрирован' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.documentElement.scrollTop).toBe(320)
+    expect(restored.closest('.table-scroll')!.scrollLeft).toBe(70)
+    expect(window.history.length).toBe(historyLength)
+    window.history.forward()
+    await screen.findByRole('heading', { name: meeting.title })
+    expect(window.location.pathname).toBe('/events/5')
+  } finally {
+    Reflect.deleteProperty(document, 'startViewTransition')
+    document.documentElement.scrollTop = 0
+  }
 })
 
 it('uses tab-specific start time order until the participant selects a sort', async () => {
@@ -257,6 +323,8 @@ it('uses off when the preferred interval is unavailable, then manages the regist
   expect(register.compareDocumentPosition(selector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   await user.click(register)
   await screen.findByText('Зарегистрирован')
+  expect(screen.getByText('Вы зарегистрированы').getAttribute('role')).toBe('status')
+  expect(screen.getByRole('button', { name: 'Отменить регистрацию' })).toBe(register)
   expect(screen.queryByRole('dialog')).toBeNull()
   await waitFor(() => expect(selector.getAttribute('aria-disabled')).toBe('false'))
   await user.click(selector)

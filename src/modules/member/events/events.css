@@ -12,8 +12,7 @@
 .member-registration {
   margin-top: 20px;
 }
-.member-registration-controls,
-.member-registration .member-cancel-registration {
+.member-registration-controls {
   width: min(100%, 20rem);
   font-size: 15px;
   line-height: 1.35;
@@ -91,11 +90,24 @@
 .member-registration-controls :focus-visible {
   outline-offset: -3px;
 }
-.member-registration .member-cancel-registration {
-  display: flex;
-  min-height: 46px;
-  font-weight: inherit;
-  margin-top: 12px;
+/* The neutral surface expands from the centre when registration is confirmed. */
+.member-registration-controls > .registration-action {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--button);
+}
+.registration-action::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  clip-path: circle(0% at center);
+  z-index: -1;
+}
+.registration-action.secondary::before { clip-path: circle(75% at center); }
+@media (prefers-reduced-motion: no-preference) {
+  .registration-action::before { transition: clip-path 260ms ease-out; }
 }
 .member-binary {
   display: flex;

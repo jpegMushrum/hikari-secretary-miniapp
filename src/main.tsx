@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes, Link } from 'react-router-dom'
+import { unstable_HistoryRouter as HistoryRouter, Navigate, Route, Routes, Link } from 'react-router-dom'
+import { createCardHistory } from './shared/cardNavigation'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Layout from './app/Layout'
 import { ErrorBoundary } from './app/ErrorBoundary'
@@ -36,11 +37,12 @@ const root = ReactDOM.createRoot(document.getElementById('root')!)
 const MascotScreen = React.lazy(() => import('./modules/mascot/MascotScreen'))
 function start() {
   openSeasonFromLaunch()
+  const history = createCardHistory()
   root.render(
     <React.StrictMode>
       <ErrorBoundary>
         <QueryClientProvider client={client}>
-          <BrowserRouter>
+          <HistoryRouter history={history}>
             <Routes>
               <Route path="/admin/mascot/screen" element={<React.Suspense><MascotScreen /></React.Suspense>} />
               <Route element={<Layout />}>
@@ -72,7 +74,7 @@ function start() {
                 />
               </Route>
             </Routes>
-          </BrowserRouter>
+          </HistoryRouter>
         </QueryClientProvider>
       </ErrorBoundary>
     </React.StrictMode>,

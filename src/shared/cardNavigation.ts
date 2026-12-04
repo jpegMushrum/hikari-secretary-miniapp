@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { UNSAFE_createBrowserHistory as createBrowserHistory, useLocation, useNavigate } from 'react-router-dom'
 import { transitionCardPage } from './cardTransition'
 
 type ListPosition = { key: string; top: number; left: number; disclosure?: string }
@@ -14,8 +14,9 @@ function ordinaryClick(event: MouseEvent<HTMLAnchorElement>) {
     !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey
 }
 
-function slide(direction: 'forward' | 'back', url: string, navigate: () => void) {
+function slide(direction: 'forward' | 'back', url: string, navigate: () => void, isCurrent?: () => boolean) {
   return transitionCardPage(direction, () => new Promise<void>(resolve => {
+    if (isCurrent && !isCurrent()) return resolve()
     arrival?.finish()
     // Release the snapshot even if routing is interrupted before the destination mounts.
     const timer = window.setTimeout(finish, 3500)
@@ -27,6 +28,43 @@ function slide(direction: 'forward' | 'back', url: string, navigate: () => void)
     arrival = { url, direction, finish }
     navigate()
   }))
+}
+
+// On POP the browser has already changed the URL. Delay only the router's render
+// so the old card can be captured without replaying or rewriting browser history.
+export function createCardHistory() {
+  const history = createBrowserHistory({ v5Compat: true })
+  const push = history.push
+  history.push = (to, state, ...options) => {
+    // The browser consults the destination entry's mode on a future Back.
+    // Mark the list before leaving it; popstate is too late to prevent the
+    // browser from scrolling the still-visible card to the list's position.
+    window.history.scrollRestoration = state?.cardOrigin ? 'manual' : 'auto'
+    push(to, state, ...options)
+    window.history.scrollRestoration = 'auto'
+  }
+  const listen = history.listen
+  history.listen = notify => {
+    let previous = history.location
+    let sequence = 0
+    const unsubscribe = listen(update => {
+      const source = previous
+      previous = update.location
+      const current = ++sequence
+      const origin: ListPosition | undefined = source.state?.cardOrigin
+      const from = source.state?.from
+      if (update.action === 'POP' && update.delta === -1 && origin && typeof from === 'string' &&
+          (origin.key === update.location.key || from.split(/[?#]/)[0] === update.location.pathname) &&
+          arrival?.direction !== 'back') {
+        lastList = origin
+        void slide('back', from, () => notify(update), () => sequence === current)
+      } else {
+        notify(update)
+      }
+    })
+    return () => { sequence++; unsubscribe() }
+  }
+  return history
 }
 
 export function useCardNavigation(ready: boolean) {

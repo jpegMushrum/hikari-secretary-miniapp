@@ -29,7 +29,7 @@ function server() {
     if (state.failDetail) return new Response(null, { status: 404 })
     if (kind === 'mascot') return json({ season: { id, phase: 'moderation' } })
     return json({ season: { id, status: 'open', registration_until: '2099-12-01T00:00:00Z',
-      exchange_at: '2099-12-15T00:00:00Z', budget: '100 ₽' }, participation: null, recipient: null, draft_wishes: '' })
+      exchange_at: '2099-12-15T00:00:00Z', budget: '100 ₽' }, participation: null, recipient: null, draft_wishes: '', participants: [] })
   })
   return { visits, state }
 }
@@ -68,6 +68,7 @@ it.each([
 })
 
 it('marks only the participant panel opened, remembers it on reload and shows a new season again', async () => {
+  localStorage.setItem('hikari.panelVisit.1.santa.0.4.7', '1')
   const { visits, state } = server()
   const first = mount('/events')
   const santa = await navLink(/Тайный Санта/)
@@ -93,6 +94,18 @@ it('marks only the participant panel opened, remembers it on reload and shows a 
   mount('/events')
   expect(dot(await navLink(/Выборы маскота/))).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Открыть меню, есть обновления' })).toBeTruthy()
+})
+
+it('marks the Santa update even if the participant has already opened this season', async () => {
+  const { visits } = server()
+  visits.push('santa1')
+  mount('/events')
+  const santa = await navLink(/Тайный Санта/)
+  expect(within(santa).getByRole('img', { name: 'Обновление раздела' })).toBeTruthy()
+  await userEvent.click(santa)
+  await screen.findByRole('heading', { name: 'Участники обмена' })
+  expect(within(santa).queryByRole('img')).toBeNull()
+  expect(visits).toEqual(['santa1'])
 })
 
 it('marks a release only once its panel has loaded, independently of other users and earlier releases', async () => {

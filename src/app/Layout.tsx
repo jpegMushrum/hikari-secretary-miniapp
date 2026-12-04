@@ -68,6 +68,11 @@ export default function Layout() {
         modal.dispatchEvent(new Event('cancel', { cancelable: true }))
         return
       }
+      const cardBack = document.querySelector<HTMLAnchorElement>('#main-content [data-card-back]')
+      if (cardBack) {
+        cardBack.click()
+        return
+      }
       if (window.history.state?.idx > 0) navigate(-1)
       else navigate(current?.path ?? home, { replace: true })
     }

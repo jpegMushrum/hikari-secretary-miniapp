@@ -28,7 +28,7 @@ export type Participant = {
 export type Pair = { giver_id: number; recipient_id: number }
 export type AdminView = { season: Season; participants: Participant[]; pairs: Pair[] }
 type Recipient = Pick<Participant, 'person_id' | 'name' | 'wishes'> & { telegram_id: number; username: string | null }
-export type MemberView = { season: Season; participation: Participant | null; draft_wishes: string; recipient: Recipient | null }
+export type MemberView = { season: Season; participation: Participant | null; draft_wishes: string; recipient: Recipient | null; participants: string[] }
 export type Visibility = SeasonVisibility & { exchange_at?: string; registration_until?: string; confirmed?: boolean }
 
 export const attendanceLabels: Record<Attendance, string> = { unknown: 'Пока не ответил', yes: 'Приду', no: 'Не смогу прийти' }
@@ -36,7 +36,6 @@ export const giftLabels: Record<Gift, string> = {
   unknown: 'Не подготовил', ready: 'Подарок готов', ordered: 'Подарок заказан (в пути)', not_ready: 'Нет',
 }
 export const stateLabels: Record<Season['status'], string> = { preparation: 'Подготовка', open: 'Открыт', paused: 'Техническая пауза', closed: 'Завершён' }
-export const wishesLabel = 'Пожелания к подарку и чего лучше избегать'
 
 export function useSantaVisibility(admin: boolean, enabled: boolean) {
   return useQuery({

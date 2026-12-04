@@ -24,6 +24,33 @@
 .santa-form > label { display: grid; gap: .4rem; min-width: 0; }
 .santa-form :is(input,textarea) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .santa-form button { justify-self: start; }
+.santa-wishes-form { gap: 1.5rem; }
+.santa-wishes-form .santa-wishes-button {
+  display: inline-grid;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.santa-wishes-button > span { grid-area: 1 / 1; }
+.santa-wishes-button > [aria-hidden=true] { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .santa-wishes-button[data-saved] {
+    animation: santa-save-base 360ms;
+  }
+  .santa-wishes-button[data-saved]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--surface);
+    animation: santa-save-wave 360ms ease-out both;
+  }
+}
+@keyframes santa-save-wave {
+  from { clip-path: circle(0 at center); }
+  to { clip-path: circle(75% at center); }
+}
+@keyframes santa-save-base { from, to { background-color: var(--button); } }
 .santa-page .button, .santa-form .button { white-space: normal; }
 .santa-page [aria-pressed=true] { border-color: var(--accent); background: var(--selected); color: var(--text); opacity: 1; }
 .santa-page p, .santa-summary p { line-height: 1.5; margin: .55rem 0; }

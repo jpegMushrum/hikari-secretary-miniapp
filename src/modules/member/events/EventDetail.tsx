@@ -1,5 +1,6 @@
 import { useCardNavigation } from '../../../shared/cardNavigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ReminderPicker } from './ReminderPicker'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router-dom'
@@ -60,6 +61,12 @@ function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList
   const [registration, setRegistration] = useState<{ minutes: number | null } | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackSent, setFeedbackSent] = useState(false)
+  const [registeredNotice, setRegisteredNotice] = useState(false)
+  useEffect(() => {
+    if (!registeredNotice) return
+    const timer = window.setTimeout(() => setRegisteredNotice(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [registeredNotice])
   const base = '/events/' + event.id
   const change = useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: string; body?: object }) =>
@@ -67,7 +74,8 @@ function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList
         method,
         ...(body && { body: JSON.stringify(body) }),
       }),
-    onSuccess: (result) => {
+    onSuccess: (result, { path, method }) => {
+      if (path === '/registration') setRegisteredNotice(method === 'POST')
       setRegistration(null)
       if (result?.first_visit_admin_username) onFirstVisit(result.first_visit_admin_username)
     },
@@ -138,25 +146,23 @@ function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList
       {(event.can_register || event.can_manage_registration) && (
         <section className="member-event-actions member-registration">
           <div className="member-registration-controls">
-            {event.can_register && (
-              <button className="button primary" disabled={busy} onClick={startRegistration}>
-                Зарегистрироваться
-              </button>
-            )}
+            <button
+              className={'button registration-action ' + (event.can_manage_registration ? 'secondary' : 'primary')}
+              disabled={busy}
+              onClick={event.can_manage_registration
+                ? () => change.mutate({ path: '/registration', method: 'DELETE' })
+                : startRegistration}
+            >
+              <span>{event.can_manage_registration ? 'Отменить регистрацию' : 'Зарегистрироваться'}</span>
+            </button>
             <ReminderPicker value={minutes} options={event.reminder_options} disabled={busy}
               onChange={(offset) => reminder.mutate(offset)} />
           </div>
           {reminder.error && <ErrorState error={reminder.error} />}
-          {event.can_manage_registration && (
-            <button
-              className="button secondary member-cancel-registration"
-              disabled={busy}
-              onClick={() => change.mutate({ path: '/registration', method: 'DELETE' })}
-            >
-              Отменить регистрацию
-            </button>
-          )}
         </section>
+      )}
+      {registeredNotice && createPortal(
+        <div className="success-toast" role="status">Вы зарегистрированы</div>, document.body,
       )}
       {event.can_mark_attendance && (
         <section className="member-event-actions">

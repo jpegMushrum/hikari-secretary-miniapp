@@ -1,27 +1,30 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../../shared/api'
 import { useRecordSeasonVisit } from '../../shared/seasonVisit'
 import { dateTime } from '../../shared/format'
 import { ErrorState, Loading, PageHeader } from '../../shared/components'
 import { TelegramLink, TelegramMentions } from '../../shared/TelegramLink'
 import { MemberModal } from '../member/MemberModal'
-import { attendanceLabels, giftLabels, useSanta, useSantaAction, wishesLabel, type MemberView } from './model'
+import { attendanceLabels, giftLabels, useSanta, useSantaAction, type MemberView } from './model'
 import './santa.css'
 
-function WishesForm({ initial, joining = false, busy, save }: { initial: string; joining?: boolean; busy: boolean; save: (text: string) => void }) {
+function WishesForm({ initial, joining = false, busy, saved, save }: { initial: string; joining?: boolean; busy: boolean; saved: boolean; save: (text: string) => void }) {
   const [text, setText] = useState(initial)
-  const canSave = !!text.trim() && (joining || text.trim() !== initial)
+  useEffect(() => setText(initial), [initial, joining])
+  const canSave = joining || text.trim() !== initial
   function submit(event: FormEvent) {
     event.preventDefault()
     const value = text.trim()
     if (canSave && !busy) save(value)
   }
-  return <form className="santa-form" onSubmit={submit}>
-    <label>{joining ? wishesLabel : <small className="muted">Напишите, что бы вы хотели получить и что точно не стоит дарить.</small>}
-      <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} required rows={3} />
+  return <form className="santa-form santa-wishes-form" onSubmit={submit}>
+    <label><small className="muted">Напишите, что бы вы хотели получить и что точно не стоит дарить.</small>
+      <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={3} />
     </label>
-    <button className={'button ' + (joining ? 'primary' : 'secondary')} disabled={busy || !canSave}>
-      {joining ? 'Подтвердить участие' : 'Сохранить пожелания'}
+    <button className={'button santa-wishes-button ' + (canSave ? 'primary' : 'secondary')}
+      disabled={busy || !canSave} data-saved={saved && !canSave || undefined}>
+      <span aria-hidden={!joining}>Подтвердить участие</span>
+      <span aria-hidden={joining}>Сохранить пожелания</span>
     </button>
   </form>
 }
@@ -49,10 +52,18 @@ export default function MemberSanta() {
   useRecordSeasonVisit('santa', detail.isSuccess && detail.isFetchedAfterMount ? detail.data.season.id : undefined, detail.dataUpdatedAt)
   const action = useSantaAction('member')
   const [exitPrompt, setExitPrompt] = useState<{ seasonId: number; action: 'cancel' | 'request_exit' } | null>(null)
+  const { isSuccess, submittedAt, reset } = action
+  useEffect(() => {
+    if (!isSuccess) return
+    const timeout = window.setTimeout(reset, 2000)
+    return () => window.clearTimeout(timeout)
+  }, [isSuccess, submittedAt, reset])
   if (detail.isPending) return <Loading />
   if (detail.error) return detail.error instanceof ApiError && detail.error.status === 404
     ? <PageHeader title="Сейчас сезон недоступен" /> : <ErrorState error={detail.error} retry={() => void detail.refetch()} />
-  const { season, participation: person, recipient } = detail.data
+  const { season, participation: person, recipient, participants } = detail.data
+  const saved = isSuccess && action.variables?.season_id === season.id ? action.variables : undefined
+  const wishesSaved = saved?.action === 'join' || saved?.action === 'wishes'
   const selectedGift = person?.gift === 'unknown' ? 'not_ready' : person?.gift
   const confirmExit = exitPrompt?.seasonId === season.id ? exitPrompt.action : null
   const signupOpen = !season.confirmed && !!season.registration_until && Date.parse(season.registration_until) > Date.now()
@@ -68,22 +79,23 @@ export default function MemberSanta() {
       <div><dt>Обмен подарками</dt><dd>{dateTime(season.exchange_at)} МСК</dd></div>
     </dl>
     {action.error && <ErrorState error={action.error} />}
-    {action.isSuccess && <p className="muted" role="status">Изменения сохранены</p>}
-    {!person ? signupOpen
-      ? <section><h2>Участие в обмене</h2><WishesForm key={season.id} initial={detail.data.draft_wishes ?? ''} joining busy={busy} save={wishes => send('join', { wishes })} /></section>
-      : <p>Запись на этот обмен завершена.</p>
-      : person.status === 'excluded' ? <p>Вы исключены из этого обмена.</p> : <>
-        {recipient && <section><h2>Подопечный</h2>
+    {saved && <div className="success-toast" role="status">Сохранено</div>}
+    {!person && !signupOpen && <p>Запись на этот обмен завершена.</p>}
+    {person?.status === 'excluded' && <p>Вы исключены из этого обмена.</p>}
+        {person && person.status !== 'excluded' && recipient && <section><h2>Подопечный</h2>
           <p className="santa-recipient-contact">{recipient.name}{' '}
             {recipient.telegram_id > 0 && <TelegramLink username={recipient.username} id={recipient.telegram_id} />}
           </p>
-          <blockquote className="santa-wish-quote santa-prose">
+          {recipient.wishes ? <blockquote className="santa-wish-quote santa-prose">
             <TelegramMentions text={recipient.wishes} />
-          </blockquote>
+          </blockquote> : <p className="muted">Подопечный пока не указал пожелания.</p>}
         </section>}
-        <section><h2>Мои пожелания</h2>
-          <WishesForm key={season.id + ':' + person.wishes} initial={person.wishes} busy={busy} save={wishes => send('wishes', { wishes })} />
-        </section>
+    {(person ? person.status !== 'excluded' : signupOpen) && <section>
+      <h2>Мои пожелания</h2>
+      <WishesForm key={season.id} initial={person?.wishes ?? detail.data.draft_wishes ?? ''} joining={!person}
+        saved={wishesSaved} busy={busy} save={wishes => send(person ? 'wishes' : 'join', { wishes })} />
+    </section>}
+    {person && person.status !== 'excluded' && <>
         {season.confirmed && <section><h2>Придёте на обмен?</h2>
           <div className="button-row" role="group" aria-label="Присутствие на обмене">
             {(['yes', 'no'] as const).map(value => <button key={value} type="button" className="button secondary"
@@ -113,6 +125,11 @@ export default function MemberSanta() {
           </button>
         </section>}
       </>}
+    {participants && <section aria-labelledby="santa-participants"><h2 id="santa-participants">Участники обмена</h2>
+      {participants.length > 0
+        ? <ul className="santa-list">{participants.map((name, index) => <li key={index}>{name}</li>)}</ul>
+        : <p className="muted">Пока никто не записался.</p>}
+    </section>}
     {confirmExit && person && person.status === 'active' && ((confirmExit === 'cancel' && signupOpen) || (confirmExit === 'request_exit' && season.confirmed)) &&
       <MemberModal title={confirmExit === 'cancel' ? 'Отменить участие?' : 'Запросить выход?'} onClose={() => setExitPrompt(null)} busy={busy}>
         <p>{confirmExit === 'cancel' ? 'Ваши пожелания сохранятся. До конца записи можно присоединиться снова.' : 'Организаторы получат запрос. Вы сможете отозвать его, пока организатор не подтвердит исключение.'}</p>

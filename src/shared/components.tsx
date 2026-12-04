@@ -20,7 +20,7 @@ export function PageHeader({
     <header className={`page-heading ${className}`.trimEnd()}>
       <div>
         <div className="page-title-row">
-          {back && <Link className="icon-button title-back" to={back.to} onClick={back.onClick} aria-label={back.label} title={back.label}>
+          {back && <Link className="icon-button title-back" data-card-back={back.onClick ? true : undefined} to={back.to} onClick={back.onClick} aria-label={back.label} title={back.label}>
             <ArrowLeft size={20} aria-hidden="true" />
           </Link>}
           <h1>{title}</h1>

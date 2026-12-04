@@ -103,8 +103,42 @@ it('shows an unavailable message for a paused or hidden season accessed by direc
   expect(screen.queryByRole('textbox')).toBeNull()
 })
 
+it('registers without wishes, displays participant names and allows adding wishes later', async () => {
+  const view: MemberView = { season, participation: null, recipient: null, draft_wishes: '', participants: ['Боря', 'Боря'] }
+  const commands: unknown[] = []
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    if (init.method !== 'POST') return data(view)
+    const command = JSON.parse(String(init.body))
+    commands.push(command)
+    if (command.action === 'join') view.participants.push(people[0].name)
+    view.participation = { ...people[0], wishes: command.wishes }
+    return new Response(null, { status: 204 })
+  })
+  mount(<MemberSanta />)
+  const roster = within(await screen.findByRole('region', { name: 'Участники обмена' }))
+  const names = () => roster.getAllByRole('listitem').map(row => row.textContent)
+  expect(names()).toEqual(['Боря', 'Боря'])
+  expect(roster.queryByRole('link')).toBeNull()
+  const user = userEvent.setup()
+  const submit = screen.getByRole('button', { name: 'Подтвердить участие' })
+  expect(screen.getByRole('heading', { name: 'Мои пожелания' })).toBeTruthy()
+  await user.click(submit)
+  const wishButton = await screen.findByRole<HTMLButtonElement>('button', { name: 'Сохранить пожелания' })
+  expect(wishButton).toBe(submit)
+  expect(wishButton.disabled).toBe(true)
+  expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Сохранено')
+  await waitFor(() => expect(screen.queryByText('Сохранено')).toBeNull(), { timeout: 3500 })
+  expect(names()).toEqual(['Боря', 'Боря', 'Аня'])
+  await user.type(screen.getByRole('textbox'), 'Чай')
+  await user.click(screen.getByRole('button', { name: 'Сохранить пожелания' }))
+  await waitFor(() => expect(commands).toEqual([
+    { action: 'join', season_id: season.id, wishes: '' },
+    { action: 'wishes', season_id: season.id, wishes: 'Чай' },
+  ]))
+})
+
 it('confirms cancellation and restores the saved wishes for rejoining before the draw', async () => {
-  const view: MemberView = { season, participation: null, recipient: null, draft_wishes: '' }
+  const view: MemberView = { season, participation: null, recipient: null, draft_wishes: '', participants: [] }
   const commands: string[] = []
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     expect(url).toEqual('/api/v1/member/santa')
@@ -140,7 +174,7 @@ it('confirms cancellation and restores the saved wishes for rejoining before the
 })
 
 it('lets a giver describe or clear the actual gift without changing its readiness', async () => {
-  const view: MemberView = { season: { ...season, confirmed: true }, participation: { ...people[0] }, recipient: { ...people[1], telegram_id: 222, username: 'test_borya' }, draft_wishes: '' }
+  const view: MemberView = { season: { ...season, confirmed: true }, participation: { ...people[0] }, recipient: { ...people[1], telegram_id: 222, username: 'test_borya' }, draft_wishes: '', participants: [] }
   const writes: unknown[] = []
   vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
     if (init.method !== 'POST') return data(view)
@@ -171,7 +205,7 @@ it('lets a giver describe or clear the actual gift without changing its readines
 })
 
 it('binds the gift answer to the displayed recipient and keeps it visible while exit is pending', async () => {
-  const view: MemberView = { season: { ...season, confirmed: true }, participation: { ...people[0] }, recipient: { ...people[1], telegram_id: 222, username: null }, draft_wishes: '' }
+  const view: MemberView = { season: { ...season, confirmed: true }, participation: { ...people[0] }, recipient: { ...people[1], telegram_id: 222, username: null }, draft_wishes: '', participants: [] }
   const commands: Record<string, unknown>[] = []
   vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
     if (init.method !== 'POST') return data(view)

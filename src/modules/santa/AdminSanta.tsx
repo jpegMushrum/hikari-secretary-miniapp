@@ -94,7 +94,7 @@ export default function AdminSanta() {
       <dl className="santa-person-details">
         {selected.telegram_id && <div><dt>Telegram</dt><dd><TelegramLink username={selected.username ?? null} id={selected.telegram_id} /></dd></div>}
         <div><dt>Участие</dt><dd>{statusLabel[selected.status]}</dd></div>
-        <div><dt>Пожелания участника</dt><dd className="santa-prose"><TelegramMentions text={selected.wishes} /></dd></div>
+        <div><dt>Пожелания участника</dt><dd className="santa-prose">{selected.wishes ? <TelegramMentions text={selected.wishes} /> : 'Пока не указаны'}</dd></div>
         {season.confirmed && <>
           <div><dt>Придёт на обмен</dt><dd>{attendanceLabels[selected.attendance]}</dd></div>
           <div><dt>Готовность подарка</dt><dd>{giftLabels[selected.gift]}</dd></div>
