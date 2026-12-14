@@ -8,9 +8,12 @@ import { createCardHistory } from '../../../shared/cardNavigation'
 import Layout from '../../../app/Layout'
 import EventsPage from './EventsPage'
 import EventDetail from './EventDetail'
+import { EventParticipants } from './EventParticipants'
 import type { EventCard } from './model'
 
 const meeting: EventCard = {
+  registration_count: null,
+  participants: null,
   id: 5,
   title: 'День клуба',
   starts_at: '2026-11-22T15:00:00Z',
@@ -395,4 +398,43 @@ it('records archive attendance and submits feedback for that specific event', as
   await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
   await screen.findByRole('status')
   expect(requests).toEqual([{ attended: false }, { text: 'Спасибо!', event_id: 5 }])
+})
+
+it('shows the full registration count and a settings link for a private viewer', async () => {
+  vi.stubGlobal('fetch', async () => json({ ...meeting, starts_at: '2099-01-01T10:00:00Z', registration_count: 7 }))
+  mount('/events/5')
+  await screen.findByText('Планируют прийти: 7')
+  expect(screen.getByRole('link', { name: 'настройках' }).getAttribute('href')).toBe('/settings')
+  expect(screen.queryByRole('table')).toBeNull()
+})
+
+it('hides the loaded list as soon as the meeting starts, even before a refresh', () => {
+  vi.useFakeTimers()
+  try {
+    const event = {
+      ...meeting, starts_at: new Date(Date.now() + 1000).toISOString(), registration_count: 1,
+      participants: [{ display_name: 'Анна', username: null }],
+    }
+    render(<EventParticipants event={event} />)
+    expect(screen.getByText('Анна')).toBeTruthy()
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.queryByText('Анна')).toBeNull()
+    expect(screen.queryByText(/Планируют прийти/)).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('shows public Telegram names before registering and keeps the total independent of the visible list', async () => {
+  vi.stubGlobal('fetch', async () => json({
+    ...meeting, starts_at: '2099-01-01T10:00:00Z', registration_count: 7,
+    participants: [{ display_name: 'Анна', username: 'test_anna' }, { display_name: 'Иван', username: null }],
+  }))
+  mount('/events/5')
+  await screen.findByText('Планируют прийти: 7')
+  const table = within(screen.getByRole('table'))
+  expect(table.getByText('Анна')).toBeTruthy()
+  expect(table.getByText('Иван')).toBeTruthy()
+  expect(table.getByRole('link', { name: '@test_anna' }).getAttribute('href')).toBe('https://t.me/test_anna')
+  expect(table.getAllByRole('link')).toHaveLength(1)
 })

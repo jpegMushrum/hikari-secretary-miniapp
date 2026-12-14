@@ -26,9 +26,9 @@ function mount(path: string) {
     </MemoryRouter></QueryClientProvider>,
   )
 }
-function apiAs(isAdmin: boolean, respond?: (url: string, options: RequestInit) => Response | Promise<Response>) {
+function apiAs(isAdmin: boolean, respond?: (url: string, options: RequestInit) => Response | Promise<Response>, support?: string) {
   vi.stubGlobal('fetch', async (url: string, options: RequestInit = {}) => {
-    if (url === '/api/v1/member/me') return json({ telegram_id: 1, first_name: 'Ирина', is_admin: isAdmin })
+    if (url === '/api/v1/member/me') return json({ telegram_id: 1, first_name: 'Ирина', is_admin: isAdmin, support_admin_username: support })
     if (url === '/api/dev/context') return json({local: true})
     if (respond) return respond(url, options)
     throw new Error('Unexpected request: ' + url)
@@ -37,13 +37,15 @@ function apiAs(isAdmin: boolean, respond?: (url: string, options: RequestInit) =
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear() })
 
 it('opens the admin homepage for admins and switches to the same identity in participant mode', async () => {
-  apiAs(true)
+  apiAs(true, undefined, 'support_admin')
   mount('/')
   await screen.findByRole('heading', { name: 'Администрирование встреч' })
+  expect(screen.getByRole('link', { name: '@support_admin' }).getAttribute('href')).toBe('https://t.me/support_admin')
   expect(screen.queryByRole('link', { name: 'Настройки' })).toBeNull()
   const user = userEvent.setup()
   await user.click(screen.getByRole('link', { name: 'Режим участника' }))
   await screen.findByRole('heading', { name: 'Список встреч участника' })
+  expect(screen.getByRole('link', { name: '@support_admin' }).getAttribute('href')).toBe('https://t.me/support_admin')
   expect(screen.getByRole('link', { name: /Настройки/ }).getAttribute('href')).toBe('/settings')
   expect(screen.getByRole('link', { name: 'Мой профиль' }).getAttribute('href')).toBe('/profile')
   await user.click(screen.getByRole('link', { name: 'Режим администратора' }))
@@ -56,10 +58,11 @@ it('redirects a participant opening an admin deep link and only shows participan
   await screen.findByRole('heading', { name: 'Список встреч участника' })
   expect(screen.queryByRole('link', { name: 'ИИ' })).toBeNull()
   expect(screen.queryByRole('link', { name: 'Режим администратора' })).toBeNull()
+  expect(screen.queryByText(/Поддержка:/)).toBeNull()
 })
 
 it('saves notification preference on an empty profile and explicitly saves the two profile flags', async () => {
-  let profile: MemberProfile = { full_name: null, is_itmo_student: null, is_russian_citizen: null, feedback_enabled: true }
+  let profile: MemberProfile = { full_name: null, is_itmo_student: null, is_russian_citizen: null, feedback_enabled: true, show_in_event_lists: false }
   const writes: [string, unknown][] = []
   apiAs(false, (url, opts) => {
     if (url !== '/api/v1/member/profile') throw new Error(url)

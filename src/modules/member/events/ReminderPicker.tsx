@@ -21,18 +21,23 @@ export function ReminderPicker({ value, options, disabled, onChange }: Props) {
   useLayoutEffect(() => {
     const anchor = root.current
     if (!open || !anchor) return
+    const availableSpace = () => anchor.getBoundingClientRect().top - (window.visualViewport?.offsetTop ?? 0) - 8
+    if (anchor.clientHeight > 0 && availableSpace() < anchor.clientHeight) {
+      anchor.scrollIntoView({ block: 'center' })
+    }
     const measure = () => {
-      const bottom = anchor.getBoundingClientRect().bottom - (window.visualViewport?.offsetTop ?? 0)
-      anchor.style.setProperty('--reminder-space', Math.max(anchor.clientHeight, bottom - 8) + 'px')
+      anchor.style.setProperty('--reminder-space', Math.max(anchor.clientHeight, availableSpace()) + 'px')
     }
     measure()
     window.addEventListener('scroll', measure, true)
     window.addEventListener('resize', measure)
     window.visualViewport?.addEventListener('resize', measure)
+    window.visualViewport?.addEventListener('scroll', measure)
     return () => {
       window.removeEventListener('scroll', measure, true)
       window.removeEventListener('resize', measure)
       window.visualViewport?.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('scroll', measure)
     }
   }, [open])
 
@@ -98,17 +103,19 @@ export function ReminderPicker({ value, options, disabled, onChange }: Props) {
         <span>Уведомление</span><span>{reminderLabel(value)}</span>
         <Menu size={16} aria-hidden="true" />
       </button>
-      <div role="listbox" aria-label="Уведомление" id={id} hidden={!open}>
-        {choices.map((option, i) => (
-          <div role="option" key={option ?? 'off'} id={id + '-' + i}
-            aria-selected={option === value} data-active={index === i}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => choose(option)}
-          >
-            {reminderLabel(option)}
-            {option === value && <Check size={16} aria-hidden="true" />}
-          </div>
-        ))}
+      <div className="reminder-popup">
+        <div role="listbox" aria-label="Уведомление" id={id} aria-hidden={!open}>
+          {choices.map((option, i) => (
+            <div role="option" key={option ?? 'off'} id={id + '-' + i}
+              aria-selected={option === value} data-active={open && index === i}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(option)}
+            >
+              {reminderLabel(option)}
+              {option === value && <Check size={16} aria-hidden="true" />}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )

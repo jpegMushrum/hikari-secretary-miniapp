@@ -18,6 +18,8 @@ export type MemberEvent = {
 }
 
 export type EventCard = MemberEvent & {
+  registration_count: number | null
+  participants: { display_name: string; username: string | null }[] | null
   announcement_url: string | null
   announcement: Announcement | null
   can_register: boolean

@@ -6,6 +6,9 @@
   margin: 0 0 14px;
   font-size: 1.1rem;
 }
+.member-event-actions p .text-link {
+  font-size: inherit;
+}
 .member-personal-status {
   margin: 0 0 24px;
 }
@@ -16,8 +19,6 @@
   width: min(100%, 20rem);
   font-size: 15px;
   line-height: 1.35;
-}
-.member-registration-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--line);
@@ -56,20 +57,35 @@
   background: transparent;
   color: inherit;
 }
-.reminder-toggle[aria-expanded='true'] {
-  opacity: 0;
-}
-.reminder-picker [role='listbox'] {
+.reminder-popup {
   position: absolute;
   z-index: 3;
-  inset-inline: 0;
-  bottom: 0;
+  inset-inline: -1px; /* Align with the outer border of the registration controls. */
+  bottom: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.reminder-popup [role='listbox'] {
+  position: relative;
   max-height: min(50dvh, var(--reminder-space, 50dvh));
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
   background: var(--surface);
+  visibility: hidden;
+  transform: translateY(100%);
+}
+.reminder-popup > [aria-hidden='false'] {
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reminder-popup [role='listbox'] {
+    transition: transform 200ms ease-out, visibility 200ms;
+  }
 }
 .reminder-picker [role='option'] {
   position: relative;
@@ -82,6 +98,7 @@
 .reminder-picker [role='option'] svg {
   position: absolute;
   right: 12px;
+  color: var(--accent);
 }
 .reminder-picker [role='option']:hover,
 .reminder-picker [role='option'][data-active='true'] {
@@ -90,12 +107,11 @@
 .member-registration-controls :focus-visible {
   outline-offset: -3px;
 }
-/* The neutral surface expands from the centre when registration is confirmed. */
+/* Let the button itself settle on the same surface as the expanding wave. */
 .member-registration-controls > .registration-action {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--button);
 }
 .registration-action::before {
   content: '';
@@ -107,6 +123,7 @@
 }
 .registration-action.secondary::before { clip-path: circle(75% at center); }
 @media (prefers-reduced-motion: no-preference) {
+  .registration-action.secondary { transition: background-color 260ms ease-in; }
   .registration-action::before { transition: clip-path 260ms ease-out; }
 }
 .member-binary {

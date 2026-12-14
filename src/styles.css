@@ -403,6 +403,14 @@ small {
   line-height: 1.55;
   text-wrap: pretty;
 }
+.support-contact {
+  display: block;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.support-contact .text-link {
+  font-size: inherit;
+}
 .identity {
   display: flex;
   gap: 11px;

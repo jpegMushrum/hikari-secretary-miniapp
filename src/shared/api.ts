@@ -75,8 +75,9 @@ export async function memberApi<T>(path: string, options: RequestInit = {}): Pro
 export async function memberApiBlob(path: string, signal?: AbortSignal) {
   return (await request('member', path, { signal })).blob()
 }
-export type MemberIdentity = Administrator & { is_admin: boolean }
+export type MemberIdentity = Administrator & { is_admin: boolean; support_admin_username?: string }
 export type MemberProfile = {
+  show_in_event_lists: boolean
   full_name: string | null
   is_russian_citizen: boolean | null
   is_itmo_student: boolean | null

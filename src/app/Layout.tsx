@@ -7,6 +7,7 @@ import { modules, memberModules } from './modules'
 import { hikariRelease, version } from '../../package.json'
 import { memberApi, type MemberIdentity } from '../shared/api'
 import { ErrorState, Loading } from '../shared/components'
+import { TelegramMentions } from '../shared/TelegramLink'
 import { AdministratorContext } from '../shared/table'
 import { LocalProfiles } from './LocalProfiles'
 import { useSantaVisibility } from '../modules/santa/model'
@@ -182,6 +183,11 @@ export default function Layout() {
             </Link>
           )}
           <p className="release-caption">
+            {me.data.support_admin_username && (
+              <span className="support-contact">
+                Поддержка: <TelegramMentions text={'@' + me.data.support_admin_username} />
+              </span>
+            )}
             Hikari Secretary ·{' '}
             <time dateTime={hikariRelease.date}>
               {hikariRelease.date.split('-').reverse().join('.')}

@@ -1,16 +1,18 @@
-.font-settings {
+.settings-group {
+  min-width: 0;
   max-width: 32rem;
 }
-.theme-setting,
-.font-settings > legend {
+.settings-switch,
+.settings-group > legend {
   font-size: 1rem;
   line-height: 1.5;
   font-weight: 400;
 }
-.theme-setting {
+.settings-switch {
   display: flex;
   justify-content: flex-start;
   align-items: center;
+  text-align: start;
   gap: .625rem;
   width: min(100%, 32rem);
   min-height: 48px;
@@ -20,11 +22,12 @@
   border: 0;
   cursor: pointer;
 }
-.theme-setting svg { color: var(--muted); }
-.theme-setting[aria-checked='false'] .lucide-moon,
-.theme-setting[aria-checked='true'] .lucide-sun { color: var(--accent); }
-.theme-track {
+.settings-switch svg { color: var(--muted); }
+.settings-switch[aria-checked='false'] .lucide-moon,
+.settings-switch[aria-checked='true'] .lucide-sun { color: var(--accent); }
+.settings-track {
   display: flex;
+  flex: none;
   align-items: center;
   box-sizing: border-box;
   width: 40px;
@@ -33,21 +36,31 @@
   border: 1px solid var(--muted);
   border-radius: 12px;
 }
-.theme-track::after {
+.settings-track::after {
   content: '';
   width: 16px;
   height: 16px;
   background: currentColor;
   border-radius: 50%;
 }
-.theme-setting[aria-checked='true'] .theme-track::after { transform: translateX(16px); }
-@media (prefers-reduced-motion: no-preference) {
-  .theme-track::after { transition: transform .15s ease-out; }
+.settings-switch[aria-checked='true'] .settings-track::after { transform: translateX(16px); }
+.settings-group .settings-switch:disabled {
+  opacity: 1;
+  cursor: progress;
 }
-.theme-setting + .font-settings {
+.settings-group .settings-switch[aria-checked='true'] .settings-track {
+  background-color: var(--button);
+  border-color: var(--button);
+  color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-track { transition: background-color .15s ease-out, border-color .15s ease-out; }
+  .settings-track::after { transition: transform .15s ease-out; }
+}
+.settings-switch + .settings-group {
   margin-block-start: 1.5rem;
 }
-.font-settings label {
+.settings-group label {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -55,15 +68,15 @@
   padding: 10px 0;
   cursor: pointer;
 }
-.font-settings label + label {
+.settings-group label + label {
   border-top: 1px solid var(--line);
 }
-.font-settings input {
+.settings-group input {
   flex: none;
   margin: 0;
   accent-color: var(--accent);
 }
-.font-settings small {
+.settings-group small {
   display: block;
   margin-top: 3px;
   color: var(--muted);

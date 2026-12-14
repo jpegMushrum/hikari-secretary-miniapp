@@ -2,6 +2,7 @@ import { useCardNavigation } from '../../../shared/cardNavigation'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ReminderPicker } from './ReminderPicker'
+import { EventParticipants } from './EventParticipants'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router-dom'
 import { ApiError, memberApi } from '../../../shared/api'
@@ -29,6 +30,8 @@ function EventPage({ id }: { id: string }) {
     queryKey: ['member', 'event', id],
     queryFn: ({ signal }) => memberApi<EventCard>('/events/' + id, { signal }),
     refetchInterval: 30000,
+    gcTime: 0,
+    refetchOnWindowFocus: 'always',
   })
   const { returnToList } = useCardNavigation(!event.isPending)
   const accessLost = event.error instanceof ApiError && [401, 403, 404].includes(event.error.status)
@@ -146,7 +149,7 @@ function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList
         action={<Status value={event.status} />}
       />
       <p className="member-personal-status">
-        Мой статус · <strong className={'status-' + event.personal_status}>{personalStatuses[event.personal_status]}</strong>
+        Статус: <strong className={'status-' + event.personal_status}>{personalStatuses[event.personal_status]}</strong>
       </p>
       {event.announcement && (
         <PublicationPreview publication={event.announcement} memberEventId={event.id} />
@@ -195,6 +198,7 @@ function MemberEvent({ event, from, returnToList, onFirstVisit }: { returnToList
         </section>
       )}
       {!registration && change.error && <ErrorState error={change.error} />}
+      <EventParticipants event={event} />
       {event.can_leave_feedback && (
         <div className="detail-actions">
           <button
