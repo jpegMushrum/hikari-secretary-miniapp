@@ -25,6 +25,23 @@ function mount(element: React.ReactNode, client = new QueryClient({ defaultOptio
   return render(<QueryClientProvider client={client}><MemoryRouter>{element}</MemoryRouter></QueryClientProvider>)
 }
 
+// Only the headers are needed for the preflight. The API handles full decoding.
+function pngFile(name: string, width: number, height: number) {
+  const header = new Uint8Array(24)
+  header.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
+  const view = new DataView(header.buffer)
+  view.setUint32(16, width)
+  view.setUint32(20, height)
+  return new File([header], name, { type: 'image/png' })
+}
+
+function jpegFile(width: number, height: number, padding: number[] = []) {
+  // APP1 metadata followed by a progressive frame.
+  const header = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, ...padding, 0xff, 0xc2,
+    0, 11, 8, height >> 8, height, width >> 8, width, 1, 1, 0x11, 0])
+  return new File([header], 'sketch.jpg', { type: 'image/jpeg' })
+}
+
 it('keeps both active season links and hides only the season whose own visibility changes', async () => {
   let mascotVisible = true
   vi.stubGlobal('fetch', async (path: string) => {
@@ -152,7 +169,56 @@ it('shows an anonymous concept and its per-image AI marking, submits a skip and 
   expect(commands).toEqual([{ action: 'vote', like: false, entry_id: 10, round: 1, season_id: 2 }])
 })
 
-it('uploads a file in the current season and saves the concept with its own image marking', async () => {
+it('checks the entire selection before uploading and explains the pixel limit for the offending file', async () => {
+  const requests: string[] = []
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.includes('/images')) requests.push(path)
+    return json(state('submissions', { eligible: true }))
+  })
+  mount(<MemberMascot />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Подать концепт' }))
+  expect(screen.getByText(/8 МиБ.*16 000 000.*8192/)).toBeTruthy()
+  const files = [pngFile('small.png', 299, 330), pngFile('maskot.png', 3835, 4179)]
+  fireEvent.change(screen.getByLabelText(/Добавить изображения/), { target: { files } })
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toMatch(/maskot.png.*3835 × 4179.*16\s026\s465.*16\s000\s000/)
+  expect(requests).toEqual([])
+})
+
+it.each([
+  { file: jpegFile(8193, 10), message: /8192/ },
+  { file: jpegFile(3835, 4179, [0, 0xff, 0, 0xff, 0xd1, 0xff]), message: /16\s026\s465/ },
+  { file: new File([new Uint8Array([255, 216, 255, 225, 0, 0])], 'bad.jpg', { type: 'image/jpeg' }), message: /Не удалось прочитать/ },
+  { file: new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }), message: /больше 8 МиБ/ },
+  { file: new File(['x'], 'sketch.webp', { type: 'image/webp' }), message: /Выберите JPEG или PNG/ },
+])('rejects $file.name before upload ($message)', async ({ file, message }) => {
+  const fetch = vi.fn(async () => json(state('submissions', { eligible: true })))
+  vi.stubGlobal('fetch', fetch)
+  mount(<MemberMascot />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Подать концепт' }))
+  fireEvent.change(screen.getByLabelText(/Добавить изображения/), { target: { files: [file] } })
+  expect((await screen.findByRole('alert')).textContent).toMatch(message)
+  expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/images'), expect.anything())
+})
+
+it.each([
+  [400, 'image_dimensions_exceeded', /16\s000\s000.*8192/],
+  [400, 'invalid_image', /Не удалось прочитать/],
+  [413, 'image_too_large', /8 МиБ/],
+] as const)('explains server-side image validation errors (%s %s)', async (status, error, message) => {
+  vi.stubGlobal('fetch', async (path: string) => path.includes('/images?')
+    ? new Response(JSON.stringify({ error }), { status })
+    : json(state('submissions', { eligible: true })))
+  mount(<MemberMascot />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Подать концепт' }))
+  const file = jpegFile(8192, 1000)
+  fireEvent.change(screen.getByLabelText(/Добавить изображения/), { target: { files: [file] } })
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain('sketch.jpg')
+  expect(alert.textContent).toMatch(message)
+})
+
+it('uploads a file exactly at the pixel limit and saves the concept with its own image marking', async () => {
   const view = state('submissions', { eligible: true })
   view.season.round = 0
   let uploaded: BodyInit | null | undefined
@@ -167,7 +233,7 @@ it('uploads a file in the current season and saves the concept with its own imag
   await userEvent.click(await screen.findByRole('button', { name: 'Подать концепт' }))
   fireEvent.change(screen.getByLabelText('Имя маскота'), { target: { value: 'Лиса' } })
   fireEvent.change(screen.getByLabelText('Описание'), { target: { value: 'Эскиз' } })
-  const file = new File(['fake'], 'sketch.png', { type: 'image/png' })
+  const file = pngFile('sketch.png', 4000, 4000)
   fireEvent.change(screen.getByLabelText(/Добавить изображения/), { target: { files: [file] } })
   await userEvent.click(await screen.findByRole('checkbox', { name: 'Изображение 1 создано с помощью ИИ' }))
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить заявку' }))
@@ -209,7 +275,7 @@ it('discards removed and cancelled uploads while preserving the original attachm
   })
   mount(<MemberMascot />)
   await userEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
-  const file = new File(['x'], 'concept.png', { type: 'image/png' })
+  const file = pngFile('concept.png', 100, 100)
   fireEvent.change(screen.getByLabelText(/Добавить изображения/), { target: { files: [file, file] } })
   await userEvent.click(await screen.findByRole('button', { name: 'Убрать изображение 3' }))
   await userEvent.click(screen.getByRole('button', { name: 'Отмена' }))
@@ -227,7 +293,7 @@ it('releases successful uploads from a batch when the next upload fails', async 
   })
   mount(<MemberMascot />)
   await userEvent.click(await screen.findByRole('button', { name: 'Подать концепт' }))
-  const file = new File(['x'], 'test.png', { type: 'image/png' })
+  const file = pngFile('test.png', 100, 100)
   fireEvent.change(screen.getByLabelText(/Добавить изображения/), { target: { files: [file, file] } })
   await screen.findByRole('alert')
   expect(deleted).toEqual(['/api/v1/member/mascot/images/first'])

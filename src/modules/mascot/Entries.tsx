@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ImagePlus } from 'lucide-react'
-import { memberApi } from '../../shared/api'
 import { ErrorState } from '../../shared/components'
 import { ProtectedImage } from '../../shared/ProtectedImage'
 import { MemberModal } from '../member/MemberModal'
 import { PhotoAttachments } from './PhotoAttachments'
+import { checkImage, imageHint, uploadImage } from './imageUpload'
 import { discardImages, type Entry, type ImageRef, type Scope, type Send } from './model'
 import './entries.css'
 
@@ -61,18 +61,13 @@ export function EntryForm({ entry, seasonID, eligible, busy, send, close }: {
       setError(new Error('Можно прикрепить до трёх изображений.'))
       return
     }
-    if (files.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 8 * 1024 * 1024)) {
-      setError(new Error('Выберите JPEG или PNG размером до 8 МиБ.'))
-      return
-    }
     pendingUpload.current = true
     setFileAction('upload')
     const uploaded: string[] = []
     try {
-      for (const file of files) {
-        const { key } = await memberApi<{ key: string }>('/mascot/images?season_id=' + seasonID, { method: 'POST', body: file })
-        uploaded.push(key)
-      }
+      // Check the whole selection before creating any temporary uploads.
+      for (const file of files) await checkImage(file)
+      for (const file of files) uploaded.push(await uploadImage(file, seasonID))
       setImages(current => [...current, ...uploaded.map(key => ({ key, ai: false }))])
     } catch (cause) {
       const failed = await discardImages(uploaded)
@@ -112,7 +107,7 @@ export function EntryForm({ entry, seasonID, eligible, busy, send, close }: {
       </div>
       <input type="file" ref={fileInput} hidden aria-label="Добавить изображения" multiple accept="image/jpeg,image/png" disabled={locked}
         onChange={e => { const files = [...e.target.files ?? []]; e.target.value = ''; void add(files) }} />
-      <small id={fileHint} className="muted">От 1 до 3 изображений, JPEG или PNG до 8 МиБ каждое.</small>
+      <small id={fileHint} className="muted">{imageHint}</small>
     </div>}
     {fileAction && <p role="status">{fileAction === 'upload' ? 'Загружаем изображения…' : 'Удаляем загрузки…'}</p>}
     {error && <ErrorState error={error} />}

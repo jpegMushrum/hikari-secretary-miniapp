@@ -54,7 +54,7 @@ export const memberModules: NavigationModule[] = [
   { id: 'feedback', path: '/feedback', roots: ['/feedback'], label: 'Отзывы', icon: MessageSquare, component: lazy(() => import('../modules/member/FeedbackPage')) },
   { id: 'settings', path: '/settings', label: 'Настройки', icon: Settings, updateVersion: '0.4.8', component: lazy(() => import('../modules/settings/SettingsPage')) },
   { id: 'santa', path: '/santa', label: 'Тайный Санта', icon: Timer, updateVersion: '0.4.7', component: lazy(() => import('../modules/santa/MemberSanta')) },
-  { id: 'mascot', path: '/mascot', label: 'Выборы маскота', icon: Timer, component: lazy(() => import('../modules/mascot/MemberMascot')) },
+  { id: 'mascot', path: '/mascot', label: 'Выборы маскота', icon: Timer, updateVersion: '0.4.9', component: lazy(() => import('../modules/mascot/MemberMascot')) },
 ]
 export const MemberEventDetail = lazy(() => import('../modules/member/events/EventDetail'))
 export const AIJobDetail = lazy(() => import('../modules/ai/AIJobDetail'))
