@@ -5,7 +5,7 @@ import { dateTime } from '../../shared/format'
 import { ErrorState, Loading, PageHeader } from '../../shared/components'
 import { TelegramLink, TelegramMentions } from '../../shared/TelegramLink'
 import { MemberModal } from '../member/MemberModal'
-import { attendanceLabels, giftLabels, useSanta, useSantaAction, type MemberView } from './model'
+import { giftLabels, useSanta, useSantaAction, type MemberView } from './model'
 import './santa.css'
 
 function WishesForm({ initial, joining = false, busy, saved, save }: { initial: string; joining?: boolean; busy: boolean; saved: boolean; save: (text: string) => void }) {
@@ -96,12 +96,16 @@ export default function MemberSanta() {
         saved={wishesSaved} busy={busy} save={wishes => send(person ? 'wishes' : 'join', { wishes })} />
     </section>}
     {person && person.status !== 'excluded' && <>
-        {season.confirmed && <section><h2>Придёте на обмен?</h2>
-          <div className="button-row" role="group" aria-label="Присутствие на обмене">
-            {(['yes', 'no'] as const).map(value => <button key={value} type="button" className="button secondary"
-              aria-pressed={person.attendance === value} disabled={busy || person.attendance === value}
-              onClick={() => send('attendance', { attendance: value })}>
-              {value === 'yes' && person.attendance === 'no' ? 'Всё-таки приду' : attendanceLabels[value]}</button>)}
+        {season.confirmed && <section><h2 id="santa-delivery">Сможете принести подарок на встречу?</h2>
+          <div className="button-row" role="group" aria-labelledby="santa-delivery">
+            <button type="button" className="button secondary" aria-pressed={person.attendance === 'yes'}
+              disabled={busy || person.attendance === 'yes'} onClick={() => send('attendance', { attendance: 'yes' })}>
+              {person.attendance === 'no' ? 'Всё-таки смогу принести подарок' : 'Смогу принести подарок'}
+            </button>
+            <button type="button" className="button secondary" aria-pressed={person.attendance === 'no'}
+              disabled={busy || person.attendance === 'no'} onClick={() => send('attendance', { attendance: 'no' })}>
+              Не смогу принести подарок на встречу
+            </button>
           </div>
           {person.attendance === 'no' && <p className="muted">Организаторы уведомлены. Вы продолжаете участвовать в обмене.</p>}
         </section>}

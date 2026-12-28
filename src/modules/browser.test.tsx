@@ -146,7 +146,7 @@ it('people table sends server sorting/filtering/pagination and persists column c
   await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('sort=visits'))
   expect(fetcher.mock.calls.at(-1)?.[0]).toContain('page=1')
   expect(fetcher.mock.calls.at(-1)?.[0]).toContain('search=')
-  await user.selectOptions(screen.getByLabelText('Студент ИТМО'), 'true')
+  await user.selectOptions(screen.getByLabelText('Студент/сотрудник ИТМО'), 'true')
   await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('is_itmo_student=true'))
   await user.click(screen.getByRole('button', { name: 'Следующая страница' }))
   await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('page=2'))
@@ -838,7 +838,7 @@ it('toggles participant column detail and preserves unknown pass data', async ()
   )
   expect(screen.queryByRole('checkbox', { name: 'Пропуск — без подробных колонок' })).toBeNull()
   expect(screen.getByRole('columnheader', { name: 'Гражданин РФ' })).toBeTruthy()
-  expect(screen.getByRole('columnheader', { name: 'Студент ИТМО' })).toBeTruthy()
+  expect(screen.getByRole('columnheader', { name: 'Студент/сотрудник ИТМО' })).toBeTruthy()
   expect(screen.getAllByText('Не указано', { selector: 'td' }).length).toBeGreaterThan(0)
   expect(JSON.parse(localStorage.getItem('hikari.participant-view.0')!)).toEqual({
     compactStatus: true,

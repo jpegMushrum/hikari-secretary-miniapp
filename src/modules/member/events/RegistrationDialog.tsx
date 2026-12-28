@@ -74,7 +74,7 @@ function RegistrationForm({
         onChange={setCitizen}
       />
       <BinaryQuestion
-        label="Вы учитесь в ИТМО?"
+        label="Вы студент/сотрудник ИТМО?"
         name="student"
         value={student}
         onChange={setStudent}

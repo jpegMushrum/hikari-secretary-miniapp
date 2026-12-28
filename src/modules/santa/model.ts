@@ -31,7 +31,7 @@ type Recipient = Pick<Participant, 'person_id' | 'name' | 'wishes'> & { telegram
 export type MemberView = { season: Season; participation: Participant | null; draft_wishes: string; recipient: Recipient | null; participants: string[] }
 export type Visibility = SeasonVisibility & { exchange_at?: string; registration_until?: string; confirmed?: boolean }
 
-export const attendanceLabels: Record<Attendance, string> = { unknown: 'Пока не ответил', yes: 'Приду', no: 'Не смогу прийти' }
+export const attendanceLabels: Record<Attendance, string> = { unknown: 'Пока не ответил', yes: 'Да', no: 'Нет' }
 export const giftLabels: Record<Gift, string> = {
   unknown: 'Не подготовил', ready: 'Подарок готов', ordered: 'Подарок заказан (в пути)', not_ready: 'Нет',
 }

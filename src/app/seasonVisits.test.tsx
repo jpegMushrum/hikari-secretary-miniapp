@@ -68,7 +68,8 @@ it.each([
 })
 
 it('marks only the participant panel opened, remembers it on reload and shows a new season again', async () => {
-  localStorage.setItem('hikari.panelVisit.1.santa.0.4.7', '1')
+  localStorage.setItem('hikari.panelVisit.1.profile.0.4.10', '1')
+  localStorage.setItem('hikari.panelVisit.1.santa.0.4.10', '1')
   localStorage.setItem('hikari.panelVisit.1.mascot.0.4.9', '1')
   const { visits, state } = server()
   const first = mount('/events')

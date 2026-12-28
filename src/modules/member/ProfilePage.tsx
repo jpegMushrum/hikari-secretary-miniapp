@@ -55,7 +55,7 @@ function ProfileFields({ profile }: { profile: MemberProfile }) {
           <label className="member-checkbox">
             <input type="checkbox" checked={!!values.is_itmo_student}
               onChange={event => setDraft({ ...draft, is_itmo_student: event.target.checked })} />
-            Я учусь в ИТМО
+            Я студент/сотрудник ИТМО
           </label>
         </fieldset>
         <div className="button-row">

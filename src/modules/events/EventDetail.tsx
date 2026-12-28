@@ -123,7 +123,7 @@ export default function EventDetail() {
       header: 'Нужен пропуск',
       cell: ({ row }) => (
         <span
-          title={`Гражданин РФ: ${yesNo(row.original.is_russian_citizen)}; Студент ИТМО: ${yesNo(row.original.is_itmo_student)}`}
+          title={`Гражданин РФ: ${yesNo(row.original.is_russian_citizen)}; Студент/сотрудник ИТМО: ${yesNo(row.original.is_itmo_student)}`}
         >
           {row.original.is_russian_citizen === false || row.original.is_itmo_student === false
             ? 'Нужен'
@@ -140,7 +140,7 @@ export default function EventDetail() {
     },
     {
       accessorKey: 'is_itmo_student',
-      header: 'Студент ИТМО',
+      header: 'Студент/сотрудник ИТМО',
       cell: (i) => yesNo(i.getValue() as boolean | null),
     },
   ]

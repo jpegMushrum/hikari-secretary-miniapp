@@ -58,7 +58,7 @@ function mount(component: React.ReactElement) {
 
 it('shows the affected participant profile separately from the miniapp link in new admin notices', async () => {
   vi.stubGlobal('fetch', async () => data([
-    { id: 3, text: 'Боря не придёт', path: '/admin/santa', profile_url: 'https://t.me/test_borya' },
+    { id: 3, text: 'Боря не сможет принести подарок на встречу', path: '/admin/santa', profile_url: 'https://t.me/test_borya' },
     { id: 2, text: 'Вера просит выйти', path: '/admin/santa', profile_url: 'tg://user?id=987' },
     { id: 1, text: 'Прежнее уведомление', path: '/admin/santa' },
   ]))
@@ -66,7 +66,7 @@ it('shows the affected participant profile separately from the miniapp link in n
   await userEvent.setup().click(screen.getByRole('button', { name: 'Тестовые уведомления' }))
   const contacts = await screen.findAllByRole('link', { name: 'Открыть профиль' })
   expect(contacts.map(link => link.getAttribute('href'))).toEqual(['https://t.me/test_borya', 'tg://user?id=987'])
-  expect(screen.getByRole('link', { name: 'Боря не придёт' }).getAttribute('href')).toBe('/admin/santa')
+  expect(screen.getByRole('link', { name: 'Боря не сможет принести подарок на встречу' }).getAttribute('href')).toBe('/admin/santa')
   expect(screen.getByRole('link', { name: 'Прежнее уведомление' })).toBeTruthy()
 })
 
@@ -157,7 +157,7 @@ it('confirms cancellation and restores the saved wishes for rejoining before the
   await user.type(await screen.findByRole('textbox'), '  Чай  ')
   await user.click(screen.getByRole('button', { name: 'Подтвердить участие' }))
   await screen.findByRole('button', { name: 'Отменить участие' })
-  expect(screen.queryByRole('group', { name: 'Присутствие на обмене' })).toBeNull()
+  expect(screen.queryByRole('group', { name: 'Сможете принести подарок на встречу?' })).toBeNull()
   expect(screen.queryByRole('heading', { name: 'Подопечный' })).toBeNull()
   expect(screen.queryByText('Подарок готов?')).toBeNull()
   expect(view.participation?.wishes).toBe('Чай')
@@ -171,6 +171,32 @@ it('confirms cancellation and restores the saved wishes for rejoining before the
   await user.click(screen.getByRole('button', { name: 'Подтвердить участие' }))
   await screen.findByRole('button', { name: 'Отменить участие' })
   expect(commands).toEqual(['join', 'cancel', 'join'])
+})
+
+it('lets a giver change whether they can bring a ready gift without leaving the exchange', async () => {
+  const view: MemberView = {
+    season: { ...season, confirmed: true }, participation: { ...people[0], gift: 'ready' },
+    recipient: { ...people[1], telegram_id: 222, username: null }, draft_wishes: '', participants: [],
+  }
+  const commands: unknown[] = []
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    if (init.method !== 'POST') return data(view)
+    const command = JSON.parse(String(init.body))
+    commands.push(command)
+    view.participation!.attendance = command.attendance
+    return new Response(null, { status: 204 })
+  })
+  mount(<MemberSanta />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Не смогу принести подарок на встречу' }))
+  await screen.findByText(/Вы продолжаете участвовать в обмене/)
+  expect(screen.getByRole('button', { name: 'Подарок готов', pressed: true })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Всё-таки смогу принести подарок' }))
+  await screen.findByRole('button', { name: 'Смогу принести подарок', pressed: true })
+  expect(commands).toEqual([
+    { action: 'attendance', season_id: 1, attendance: 'no' },
+    { action: 'attendance', season_id: 1, attendance: 'yes' },
+  ])
 })
 
 it('lets a giver describe or clear the actual gift without changing its readiness', async () => {

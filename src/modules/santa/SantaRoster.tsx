@@ -33,7 +33,7 @@ export function SantaRoster({ view, open, personName }: {
       <button type="button" className="santa-person-name" onClick={() => open(row.original.person)}>{row.original.name}</button>
     ) },
     { accessorKey: 'status', header: 'Участие' },
-    { accessorKey: 'attendance', header: 'Придёт' },
+    { accessorKey: 'attendance', header: 'Принесёт подарок' },
     { accessorKey: 'gift', header: 'Готовность подарка' },
     { accessorKey: 'recipient', header: 'Подопечный' },
   ]

@@ -246,7 +246,7 @@ it('keeps the chosen reminder through first-registration modal and requires both
   )
   expect(submit.disabled).toBe(true)
   await user.click(
-    within(within(dialog).getByRole('group', { name: 'Вы учитесь в ИТМО?' })).getByLabelText('Нет'),
+    within(within(dialog).getByRole('group', { name: 'Вы студент/сотрудник ИТМО?' })).getByLabelText('Нет'),
   )
   await user.click(submit)
   await screen.findByText('Зарегистрирован')

@@ -96,7 +96,7 @@ export default function AdminSanta() {
         <div><dt>Участие</dt><dd>{statusLabel[selected.status]}</dd></div>
         <div><dt>Пожелания участника</dt><dd className="santa-prose">{selected.wishes ? <TelegramMentions text={selected.wishes} /> : 'Пока не указаны'}</dd></div>
         {season.confirmed && <>
-          <div><dt>Придёт на обмен</dt><dd>{attendanceLabels[selected.attendance]}</dd></div>
+          <div><dt>Принесёт подарок на встречу</dt><dd>{attendanceLabels[selected.attendance]}</dd></div>
           <div><dt>Готовность подарка</dt><dd>{giftLabels[selected.gift]}</dd></div>
           {selected.gift_description && <div><dt>Подготовленный подарок</dt>
             <dd className="santa-prose"><TelegramMentions text={selected.gift_description} /></dd></div>}

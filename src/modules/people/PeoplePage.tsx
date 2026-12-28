@@ -83,7 +83,7 @@ export default function PeoplePage() {
           placeholder="Имя, @username или ID"
         />
         <SelectFilter
-          label="Студент ИТМО"
+          label="Студент/сотрудник ИТМО"
           options={booleanOptions}
           value={list.params.get('is_itmo_student') || ''}
           onChange={(v) => list.set('is_itmo_student', v)}
