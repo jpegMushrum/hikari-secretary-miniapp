@@ -1,6 +1,6 @@
 {
   "name": "hikari-secretary-miniapp",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "hikariRelease": {
     "date": "2026-12-30",
     "bot": "1.1.2",

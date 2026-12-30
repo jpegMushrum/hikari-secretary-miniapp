@@ -491,11 +491,14 @@ small {
 .icon-button:hover:not(:disabled) {
   background: var(--hover);
 }
+@media (min-width: 761px) {
+  :root:has(.app-shell) {
+    scrollbar-gutter: stable;
+  }
+}
 .page-content {
   padding: 30px 24px;
-  max-width: 1500px;
   width: 100%;
-  margin: 0 auto;
   flex: 1;
 }
 .page-heading {
