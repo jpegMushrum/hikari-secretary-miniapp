@@ -184,8 +184,8 @@ docker compose -f docker-compose.bot-local.yml down
 встречи. UI доступен только на loopback. Порт тестовых профилей задаётся
 через `LOCAL_MINIAPP_PORT` (по умолчанию 5173), порт HTTPS для Telegram
 Login — 5175. Если 5173 занят, задайте в корневом `.env` две строки
-`LOCAL_MINIAPP_PORT=5174` и `LOCAL_BOT_MINIAPP_URL=`. Бот b1.1.2 умеет
-копировать локальную ссылку только для 5173, поэтому на 5174 её отключаем.
+`LOCAL_MINIAPP_PORT=5174` и `LOCAL_BOT_MINIAPP_URL=`. Бот поддерживает
+копирование локальной ссылки для порта 5173, поэтому на 5174 она отключена.
 Dev PostgreSQL доступен на `127.0.0.1:55439`.
 
 ### Локальная проверка входа через Telegram
