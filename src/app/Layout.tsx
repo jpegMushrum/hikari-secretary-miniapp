@@ -10,6 +10,8 @@ import { ErrorState, Loading } from '../shared/components'
 import { TelegramMentions } from '../shared/TelegramLink'
 import { AdministratorContext } from '../shared/table'
 import { LocalProfiles } from './LocalProfiles'
+import { WebMenu } from './WebSession'
+import { isWeb } from '../shared/webSession'
 import { useSantaVisibility } from '../modules/santa/model'
 import { SeasonDeadline } from '../modules/santa/SeasonDeadline'
 import { Countdown } from '../shared/Countdown'
@@ -45,6 +47,7 @@ export default function Layout() {
   const home = me.data?.is_admin ? '/admin/events' : '/events'
   const environment = useQuery({
     queryKey: ['environment'],
+    enabled: !isWeb(),
     queryFn: async () => {
       try {
         const r = await fetch('/api/dev/context')
@@ -60,6 +63,7 @@ export default function Layout() {
     setOpen(false)
   }, [location.pathname])
   useEffect(() => {
+    if (isWeb()) return
     const tg = window.Telegram?.WebApp
     tg?.ready?.()
     tg?.expand?.()
@@ -182,6 +186,7 @@ export default function Layout() {
               {adminMode ? 'Режим участника' : 'Режим администратора'}
             </Link>
           )}
+          {isWeb() && <WebMenu bot={me.data.bot_username} />}
           <p className="release-caption">
             {me.data.support_admin_username && (
               <span className="support-contact">

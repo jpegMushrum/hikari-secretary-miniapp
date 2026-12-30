@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ErrorState, Loading } from '../../shared/components'
 import { ApiError } from '../../shared/api'
+import { isWeb } from '../../shared/webSession'
 import { useMascotView } from './model'
 import { Results } from './Results'
 import './mascot.css'
@@ -18,7 +19,7 @@ export default function MascotScreen() {
       if (dialog) dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
       else back()
     }
-    const telegramBack = window.Telegram?.WebApp?.BackButton
+    const telegramBack = isWeb() ? undefined : window.Telegram?.WebApp?.BackButton
     telegramBack?.show()
     telegramBack?.onClick(telegramBackAction)
     document.addEventListener('keydown', keyboard)
@@ -31,7 +32,10 @@ export default function MascotScreen() {
   const query = useMascotView('admin')
   if (query.isPending) return <Loading />
   if (query.error && (!query.data || query.error instanceof ApiError && query.error.status < 500)) {
-    return <ErrorState error={query.error} retry={() => void query.refetch()} />
+    return <main className="mascot-screen">
+      <p><Link className="text-link" to="/">На главную</Link></p>
+      <ErrorState error={query.error} retry={() => void query.refetch()} />
+    </main>
   }
   const { season, entries, rounds } = query.data
   return <main className="mascot-screen">

@@ -1,3 +1,5 @@
+import { endWebSession, isWeb, prepareWebRequest } from './webSession'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -5,7 +7,7 @@ export class ApiError extends Error {
   ) {
     super(
       status === 401
-        ? 'Сессия истекла. Откройте приложение заново из Telegram.'
+        ? isWeb() ? 'Войдите через Telegram ещё раз.' : 'Сессия истекла. Откройте приложение заново из Telegram.'
         : status === 403
           ? 'У вас нет доступа к этому разделу.'
           : code === 'capacity_limit'
@@ -36,11 +38,17 @@ declare global {
   }
 }
 
-async function request(scope: 'admin' | 'member', path: string, options: RequestInit = {}): Promise<Response> {
+async function request(scope: 'admin' | 'member' | 'auth', path: string, options: RequestInit = {}): Promise<Response> {
   const headers = new Headers(options.headers)
-  const initData = window.Telegram?.WebApp?.initData
-  if (initData) headers.set('Authorization', 'tma ' + initData)
-  else if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+  const web = isWeb()
+  if (web) {
+    if (!prepareWebRequest(headers, options.method)) {
+      endWebSession()
+      throw new ApiError(401, 'session_changed')
+    }
+  } else if (window.Telegram?.WebApp?.initData) {
+    headers.set('Authorization', 'tma ' + window.Telegram.WebApp.initData)
+  } else if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
     const profile = sessionStorage.getItem('hikari.localProfile')
     if (profile) headers.set('X-Local-Profile', profile)
   }
@@ -48,16 +56,22 @@ async function request(scope: 'admin' | 'member', path: string, options: Request
     headers.set('Content-Type', 'application/json')
   let response: Response
   try {
-    response = await fetch('/api/v1/' + scope + path, { ...options, headers })
+    response = await fetch('/api/v1/' + scope + path, { ...options, headers, credentials: 'same-origin' })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new Error('Нет соединения с сервером. Проверьте подключение.')
   }
   if (!response.ok) {
+    if (web && response.status === 401) endWebSession()
     const payload = await response.json().catch(() => ({}))
     throw new ApiError(response.status, payload.error ?? 'unknown')
   }
   return response
+}
+
+export async function logout() {
+  await request('auth', '/logout', { method: 'POST' })
+  endWebSession(true)
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -75,7 +89,7 @@ export async function memberApi<T>(path: string, options: RequestInit = {}): Pro
 export async function memberApiBlob(path: string, signal?: AbortSignal) {
   return (await request('member', path, { signal })).blob()
 }
-export type MemberIdentity = Administrator & { is_admin: boolean; support_admin_username?: string }
+export type MemberIdentity = Administrator & { is_admin: boolean; support_admin_username?: string; bot_username?: string }
 export type MemberProfile = {
   show_in_event_lists: boolean
   full_name: string | null

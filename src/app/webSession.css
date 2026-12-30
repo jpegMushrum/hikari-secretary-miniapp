@@ -1,0 +1,35 @@
+.web-login {
+  min-height: 100dvh;
+  padding: 32px 24px max(32px, 10dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 24px;
+}
+.web-login img {
+  width: min(212px, 76%);
+  height: auto;
+}
+.web-login h1 {
+  font-size: 1.5rem;
+  letter-spacing: -.025em;
+}
+.web-login p {
+  color: var(--muted);
+  max-width: 34ch;
+  text-wrap: balance;
+}
+.web-login .button.primary {
+  width: min(100%, 300px);
+  font-size: 1rem;
+  min-height: 50px;
+  gap: 12px;
+  white-space: normal;
+}
+.web-logout {
+  width: 100%;
+  background: transparent;
+  border: none;
+}
