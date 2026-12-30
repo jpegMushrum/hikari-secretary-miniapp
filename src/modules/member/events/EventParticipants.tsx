@@ -7,9 +7,9 @@ import type { EventCard } from './model'
 type Participants = NonNullable<EventCard['participants']>
 
 function ParticipantTable({ people }: { people: Participants }) {
-  const list = useLocalList(people, 'display_name', (person, field) =>
+  const list = useLocalList('member_participants', people, 'display_name', (person, field) =>
     field === 'username' ? person.username ?? '' : person.display_name)
-  return <DataTable<Participants[number]> name="Участники предстоящей встречи" columns={[
+  return <DataTable<Participants[number]> columns={[
     { accessorKey: 'display_name', header: 'Участник', enableHiding: false },
     { accessorKey: 'username', header: 'Telegram', cell: ({ row }) => row.original.username
       ? <TelegramMentions text={'@' + row.original.username} /> : '—' },

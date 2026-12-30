@@ -1,5 +1,5 @@
 import { useCardNavigation } from '../../shared/cardNavigation'
-import { useState, useContext } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -11,7 +11,7 @@ import {
   Status,
   SelectFilter,
 } from '../../shared/components'
-import { AdministratorContext, DataTable, useList } from '../../shared/table'
+import { DataTable, useList } from '../../shared/table'
 import { dateTime, yesNo } from '../../shared/format'
 import { TelegramLink, TelegramMentions } from '../../shared/TelegramLink'
 import { PublicationPreview } from '../publications/PublicationPreview'
@@ -20,24 +20,6 @@ export default function EventDetail() {
   const { id } = useParams()
   const { state } = useLocation()
   const client = useQueryClient()
-  const admin = useContext(AdministratorContext)
-  const preferenceKey = 'hikari.participant-view.' + admin
-  const [view, setView] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}')
-      return {
-        compactStatus: saved?.compactStatus === true,
-      }
-    } catch {
-      return { compactStatus: false }
-    }
-  })
-  const saveView = (next: typeof view) => {
-    setView(next)
-    try {
-      localStorage.setItem(preferenceKey, JSON.stringify(next))
-    } catch {}
-  }
   const [confirm, setConfirm] = useState(false)
   const event = useQuery({
     queryKey: ['event', id],
@@ -49,7 +31,7 @@ export default function EventDetail() {
     queryFn: ({ signal }) =>
       api<Publication>('/publications/' + event.data?.publication_id, { signal }),
   })
-  const list = useList<Participant>('/events/' + id + '/participants', { sort: 'name' }, [
+  const list = useList<Participant>('/events/' + id + '/participants', { table: 'admin_participants', sort: 'name' }, [
     'status',
     'needs_pass',
     'is_itmo_student',
@@ -106,7 +88,7 @@ export default function EventDetail() {
       cell: (i) => (
         <Status
           value={i.getValue() as string}
-          compact={view.compactStatus}
+          compact={!!list.preferences.settings.compact_status}
           label={i.getValue() === 'cancelled' ? 'Регистрация отменена' : undefined}
         />
       ),
@@ -267,18 +249,16 @@ export default function EventDetail() {
         />
       </div>
       <DataTable
-        name={'Участники мероприятия'}
         columns={columns}
         list={list}
-        onResetColumns={() => saveView({ compactStatus: false })}
         columnSettings={
           <fieldset>
             <legend>Сокращённый вид</legend>
             <label>
               <input
                 type="checkbox"
-                checked={view.compactStatus}
-                onChange={(e) => saveView({ ...view, compactStatus: e.target.checked })}
+                checked={!!list.preferences.settings.compact_status}
+                onChange={(e) => list.preferences.update({ compact_status: e.target.checked })}
               />
               Статус — только индикатор
             </label>

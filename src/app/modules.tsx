@@ -58,7 +58,7 @@ export const modules: NavigationModule[] = [
   { id: 'mascot', path: '/admin/mascot', label: 'Выборы маскота', icon: Timer, component: lazy(() => import('../modules/mascot/AdminMascot')) },
 ]
 export const memberModules: NavigationModule[] = [
-  { id: 'events', path: '/events', roots: ['/events'], label: 'Мероприятия', icon: CalendarDays, updateVersion: '0.5.1', component: lazy(() => import('../modules/member/events/EventsPage')) },
+  { id: 'events', path: '/events', roots: ['/events'], label: 'Мероприятия', icon: CalendarDays, updateVersion: '0.6.0', component: lazy(() => import('../modules/member/events/EventsPage')) },
   { id: 'profile', path: '/profile', roots: ['/profile'], label: 'Мой профиль', icon: UserRound, updateVersion: '0.6.0', component: lazy(() => import('../modules/member/ProfilePage')) },
   { id: 'feedback', path: '/feedback', roots: ['/feedback'], label: 'Отзывы', icon: MessageSquare, component: lazy(() => import('../modules/member/FeedbackPage')) },
   { id: 'santa', path: '/santa', label: 'Тайный Санта', icon: Timer, updateVersion: '0.4.10', component: lazy(() => import('../modules/santa/MemberSanta')) },

@@ -53,7 +53,7 @@ export function createGateway(upstream = 'http://backend:8080') {
     if (
       !inbox && !(req.method === 'DELETE' && /^\/api\/v1\/admin\/administrators\/[1-9]\d*$/.test(pathname)) &&
       !(/^\/api\/v1\/admin\/[a-z0-9/-]+$/.test(pathname) && ['GET', 'POST', 'PUT'].includes(req.method)) &&
-      !(/^\/api\/v1\/member\/[a-z0-9/-]+$/.test(pathname) && ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method))
+      !(/^\/api\/v1\/member\/[a-z0-9_/-]+$/.test(pathname) && ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method))
     )
       return json(404, { error: 'not_found' })
     const headers = {

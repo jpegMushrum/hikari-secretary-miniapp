@@ -15,6 +15,7 @@ mode.content = 'web'
 let cookies: string
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const server = vi.fn(async (path: string, _init: RequestInit) => {
+  if (path === '/api/v1/member/table-preferences') return json({ tables: {} })
   if (path === '/api/v1/member/me') return json({ telegram_id: 1, first_name: 'Анна', is_admin: true, bot_username: 'club_bot' })
   if (path.endsWith('/visibility')) return json({ visible: false })
   if (path === '/api/v1/auth/logout') return new Response(null, { status: 204 })

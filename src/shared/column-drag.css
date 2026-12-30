@@ -8,6 +8,18 @@
   bottom: 100%;
 }
 
+.table-reset-actions {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.table-reset-actions button {
+  text-align: left;
+}
+
 .column-grip {
   display: inline-grid;
   place-items: center;

@@ -17,7 +17,7 @@ type WorkspaceItem = Omit<ClubEvent, 'starts_at' | 'ends_at' | 'status'> & {
 
 export default function EventsPage() {
   const location = useLocation()
-  const list = useList<WorkspaceItem>('/event-workspace', { sort: 'starts_at', order: 'desc' }, [
+  const list = useList<WorkspaceItem>('/event-workspace', { table: 'admin_events', sort: 'starts_at', order: 'desc' }, [
     'search',
     'status',
     'starts_from',
@@ -126,7 +126,7 @@ export default function EventsPage() {
           ['cancelled', 'Отменённые'],
         ]}
       />
-      <DataTable name="Мероприятия" columns={columns} list={list} />
+      <DataTable columns={columns} list={list} />
       <Link className="text-link" to="/admin/events/drafts">
         Все анонсы и черновики →
       </Link>

@@ -1,11 +1,7 @@
 import {
-  createContext,
-  useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  useCallback,
   type ReactNode,
 } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
@@ -30,14 +26,13 @@ import { api, memberApi, type Page } from './api'
 import { positiveInteger } from './format'
 import { ErrorState } from './components'
 import { ReorderHandle } from './ReorderHandle'
+import { useTablePreferences, type TableId } from './tablePreferences'
 
 declare module '@tanstack/react-table' {
   interface ColumnMeta<TData extends RowData, TValue> {
     sortField?: string
   }
 }
-
-export const AdministratorContext = createContext(0)
 
 function ColumnMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -110,23 +105,25 @@ function ColumnMenu({ children }: { children: ReactNode }) {
 
 export function useList<T>(
   endpoint: string,
-  defaults: { sort: string; order?: string },
+  defaults: { table?: TableId; sort: string; order?: string },
   filters: string[],
   scope: 'admin' | 'member' = 'admin',
 ) {
+  const preferences = useTablePreferences(defaults.table)
+  const saved = preferences.settings
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()
   const page = positiveInteger(params.get('page'), 1)
   const size = [10, 20, 30].includes(Number(params.get('page_size')))
     ? Number(params.get('page_size'))
-    : 10
-  const sort = params.get('sort') || defaults.sort
+    : saved.page_size ?? 10
+  const sort = params.get('sort') || saved.sorting?.field || defaults.sort
   const order =
     params.get('order') === 'desc'
       ? 'desc'
       : params.get('order') === 'asc'
         ? 'asc'
-        : defaults.order || 'asc'
+        : (!params.has('sort') && saved.sorting?.order) || defaults.order || 'asc'
   const queryParams = new URLSearchParams({
     page: String(page),
     page_size: String(size),
@@ -139,36 +136,32 @@ export function useList<T>(
   }
   const queryString = queryParams.toString()
   const query = useQuery({
+    enabled: !preferences.loading,
     ...(scope === 'member' && { staleTime: 0, refetchOnWindowFocus: true }),
     queryKey: scope === 'member' ? ['member', endpoint, queryString] : [endpoint, queryString],
     queryFn: ({ signal }) => (scope === 'member' ? memberApi : api)<Page<T>>(endpoint + '?' + queryString, { signal }),
   })
-  const set = useCallback(
-    (key: string, value: string) =>
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current)
-          if (value) next.set(key, value)
-          else next.delete(key)
-          if (key !== 'page') next.delete('page')
-          return next
-        },
-        { replace: true, state },
-      ),
-    [setParams, state],
-  )
-  const setSort = (field: string) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        next.set('sort', field)
-        next.set('order', field === sort && order === 'asc' ? 'desc' : 'asc')
-        next.delete('page')
-        return next
-      },
-      { replace: true, state },
-    )
+  function set(key: string, value: string) {
+    if (key === 'page_size') preferences.update({ page_size: Number(value) })
+    const next = new URLSearchParams(params)
+    if (value && key !== 'page_size') next.set(key, value)
+    else next.delete(key)
+    if (key !== 'page') next.delete('page')
+    setParams(next, { replace: true, state })
+  }
+  // Explicit URL parameters override preferences until the user changes that setting.
+  function clearOverrides(keys: string[]) {
+    const next = new URLSearchParams(params)
+    for (const key of keys) next.delete(key)
+    next.delete('page')
+    setParams(next, { replace: true, state })
+  }
   return {
+    preferences,
+    resetTable: () => {
+      preferences.reset()
+      clearOverrides(['sort', 'order', 'page_size'])
+    },
     query,
     params,
     page,
@@ -176,7 +169,10 @@ export function useList<T>(
     sort,
     order,
     set,
-    setSort,
+    setSort: (field: string) => {
+      preferences.update({ sorting: { field, order: field === sort && order === 'asc' ? 'desc' : 'asc' } })
+      clearOverrides(['sort', 'order'])
+    },
     reset: () => setParams({}, { replace: true, state }),
   }
 }
@@ -184,67 +180,62 @@ export function useList<T>(
 const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
 
 // For small collections returned in full by the API.
-export function useLocalList<T>(items: T[], initial: string, value: (item: T, field: string) => string) {
-  const [sort, setSort] = useState(initial)
-  const [order, setOrder] = useState('asc')
-  const [size, setSize] = useState(10)
+export function useLocalList<T>(
+  table: TableId, items: T[], initial: string, value: (item: T, field: string) => string,
+  tieBreak?: (a: T, b: T) => number,
+) {
+  const preferences = useTablePreferences(table)
+  const { sorting, page_size: size = 10 } = preferences.settings
+  const { field: sort = initial, order = 'asc' } = sorting ?? {}
   const [current, setCurrent] = useState(1)
   const pages = Math.max(1, Math.ceil(items.length / size))
   const page = Math.min(current, pages)
   const sorted = [...items].sort((a, b) => {
-    const result = collator.compare(value(a, sort), value(b, sort))
+    const result = collator.compare(value(a, sort), value(b, sort)) || tieBreak?.(a, b) || 0
     return order === 'asc' ? result : -result
   })
   return {
-    page, size, sort, order,
+    page, size, sort, order, preferences,
+    resetTable: () => { preferences.reset(); setCurrent(1) },
     query: { isFetching: false, isPending: false, data: {
       items: sorted.slice((page - 1) * size, page * size),
       page: { number: page, size, total_items: items.length, total_pages: pages },
     } },
     setSort: (field: string) => {
-      setOrder(field === sort && order === 'asc' ? 'desc' : 'asc')
-      setSort(field)
+      preferences.update({ sorting: { field, order: field === sort && order === 'asc' ? 'desc' : 'asc' } })
       setCurrent(1)
     },
     set: (field: string, text: string) => {
       if (field === 'page') setCurrent(Number(text))
-      if (field === 'page_size') { setSize(Number(text)); setCurrent(1) }
+      if (field === 'page_size') { preferences.update({ page_size: Number(text) }); setCurrent(1) }
     },
-    reset: () => { setSort(initial); setOrder('asc'); setCurrent(1) },
+    reset: () => setCurrent(1),
   }
 }
 
 export function DataTable<T>({
-  name,
   columns,
   list,
   empty = 'Здесь пока нет записей',
   columnSettings,
-  onResetColumns,
   onRowClick,
   rowClassName,
 }: {
-  name: string
   columns: ColumnDef<T, unknown>[]
-  list: Pick<ReturnType<typeof useList<T>>, 'sort' | 'order' | 'page' | 'size' | 'setSort' | 'set' | 'reset'> & {
+  list: Pick<ReturnType<typeof useList<T>>, 'sort' | 'order' | 'page' | 'size' | 'setSort' | 'set' | 'reset' | 'preferences' | 'resetTable'> & {
     query: { data?: Page<T>; error?: Error | null; isFetching: boolean; isPending: boolean; refetch?: () => unknown }
   }
   empty?: string
   columnSettings?: ReactNode
-  onResetColumns?: () => void
   onRowClick?: (item: T) => void
   rowClassName?: (item: T) => string
 }) {
-  const admin = useContext(AdministratorContext)
-  const storageKey = 'hikari.columns.' + admin + '.' + name
+  const { preferences } = list
+  const { column_order: order = [], visibility: saved = {} } = preferences.settings
   const ids = columns.map((c) => c.id || ('accessorKey' in c ? String(c.accessorKey) : ''))
-  const [order, setOrder] = useState<string[]>(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(storageKey + '.order') || '[]')
-      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
-    } catch {
-      return []
-    }
+  const visibility: VisibilityState = {}
+  ids.forEach((id, i) => {
+    if (columns[i].enableHiding !== false && saved[id] === false) visibility[id] = false
   })
   const normalizedOrder = [...new Set([...order.filter((id) => ids.includes(id)), ...ids])]
   const move = (from: string, to: string) => {
@@ -254,31 +245,8 @@ export function DataTable<T>({
     if (source < 0 || destination < 0) return
     next.splice(source, 1)
     next.splice(destination, 0, from)
-    setOrder(next)
+    preferences.update({ column_order: next })
   }
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey + '.order', JSON.stringify(order))
-    } catch {}
-  }, [storageKey, order])
-  const [visibility, setVisibility] = useState<VisibilityState>(() => {
-    try {
-      const stored: unknown = JSON.parse(localStorage.getItem(storageKey) || '{}')
-      if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {}
-      return Object.fromEntries(
-        Object.entries(stored).filter(([, value]) => typeof value === 'boolean'),
-      )
-    } catch {
-      return {}
-    }
-  })
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(visibility))
-    } catch {
-      /* Private mode may disallow storage. */
-    }
-  }, [storageKey, visibility])
   const table = useReactTable({
     data: list.query.data?.items ?? [],
     columns,
@@ -286,13 +254,16 @@ export function DataTable<T>({
     manualSorting: true,
     manualPagination: true,
     state: { columnVisibility: visibility, columnOrder: normalizedOrder },
-    onColumnVisibilityChange: setVisibility,
   })
   const meta = list.query.data?.page
   if (list.query.error)
     return <ErrorState error={list.query.error} retry={list.query.refetch} />
   return (
-    <section className="table-section" aria-label={name}>
+    <section className="table-section" aria-label={preferences.name}>
+      {preferences.retry && <p role="alert">
+        {preferences.failed ? 'Не удалось сохранить настройки таблицы.' : 'Не удалось загрузить настройки таблиц.'}{' '}
+        <button type="button" className="text-button" onClick={preferences.retry}>Повторить</button>
+      </p>}
       <div className="table-caption">
         <span aria-live="polite">
           {list.query.isPending ? 'Загрузка…' : 'Найдено: ' + (meta?.total_items ?? 0)}
@@ -307,7 +278,7 @@ export function DataTable<T>({
                   type="checkbox"
                   checked={c.getIsVisible()}
                   disabled={!c.getCanHide()}
-                  onChange={c.getToggleVisibilityHandler()}
+                  onChange={event => preferences.update({ visibility: { [c.id]: event.target.checked } })}
                 />
                 {String(c.columnDef.header)}
               </label>
@@ -319,16 +290,14 @@ export function DataTable<T>({
               />
             </div>
           ))}
-          <button
-            className="text-button"
-            onClick={() => {
-              setOrder([])
-              setVisibility({})
-              onResetColumns?.()
-            }}
-          >
-            Сбросить колонки
-          </button>
+          <div className="table-reset-actions">
+            <button type="button" className="text-button" onClick={preferences.resetColumns}>
+              Сбросить колонки
+            </button>
+            <button type="button" className="text-button" onClick={list.resetTable}>
+              Сбросить настройки таблицы
+            </button>
+          </div>
         </ColumnMenu>
       </div>
       <div

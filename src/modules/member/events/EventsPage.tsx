@@ -12,7 +12,7 @@ export default function MemberEventsPage() {
   const view = new URLSearchParams(location.search).get('view') || 'upcoming'
   const list = useList<MemberEvent>(
     '/events',
-    { sort: 'starts_at', order: view === 'all' ? 'desc' : 'asc' },
+    { table: 'member_events', sort: 'starts_at', order: view === 'all' ? 'desc' : 'asc' },
     ['view'],
     'member',
   )
@@ -72,7 +72,7 @@ export default function MemberEventsPage() {
           </button>
         ))}
       </div>
-      <DataTable name="Мероприятия участника" columns={columns} list={list} />
+      <DataTable columns={columns} list={list} />
       <p className="footnote">Время мероприятий указано по Москве.</p>
     </>
   )

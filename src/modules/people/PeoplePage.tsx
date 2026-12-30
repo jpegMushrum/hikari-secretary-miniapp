@@ -8,7 +8,7 @@ import { date, yesNo } from '../../shared/format'
 
 export default function PeoplePage() {
   const location = useLocation()
-  const list = useList<Person>('/people', { sort: 'name' }, [
+  const list = useList<Person>('/people', { table: 'admin_people', sort: 'name' }, [
     'search',
     'is_russian_citizen',
     'is_itmo_student',
@@ -98,7 +98,7 @@ export default function PeoplePage() {
           Сбросить
         </button>
       </div>
-      <DataTable name="Участники" columns={columns} list={list} />
+      <DataTable columns={columns} list={list} />
       <p className="footnote">Посещения учитываются по ответам участников. Время — Москва.</p>
     </>
   )

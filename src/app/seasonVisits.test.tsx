@@ -17,6 +17,7 @@ function server() {
   const state = { mascotID: 2, userID: 1, failDetail: false, failVisit: false }
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     if (path === '/api/dev/context') return json({ local: false })
+    if (path.endsWith('/member/table-preferences')) return json({ tables: {} })
     if (path.endsWith('/member/me')) return json({ first_name: 'Аня', telegram_id: state.userID, is_admin: true })
     const kind = path.includes('/mascot') ? 'mascot' : 'santa'
     const id = kind === 'santa' ? 1 : state.mascotID

@@ -8,7 +8,7 @@ import { hikariRelease, version } from '../../package.json'
 import { adminAccessDenied, isAccessError, memberApi, type MemberIdentity } from '../shared/api'
 import { ErrorState, Loading } from '../shared/components'
 import { TelegramMentions } from '../shared/TelegramLink'
-import { AdministratorContext } from '../shared/table'
+import { TablePreferencesProvider } from '../shared/tablePreferences'
 import { LocalProfiles } from './LocalProfiles'
 import { WebMenu } from './WebSession'
 import { isWeb } from '../shared/webSession'
@@ -257,14 +257,14 @@ function ClubLayout({ me, adminMode, home }: { me: MemberIdentity; adminMode: bo
         )}
         <main id="main-content" className="page-content">
             {!parentSection && drawerToggle}
-            <AdministratorContext.Provider value={me.telegram_id}>
+            <TablePreferencesProvider key={me.telegram_id} user={me.telegram_id}>
               <Suspense fallback={<Loading />}>
                 <Outlet context={{ local: environment.data?.local === true }} />
                 {current?.updateVersion && unread.includes(current.id) &&
                   matchPath(current.path, location.pathname) &&
                   <SectionUpdateVisit user={me.telegram_id} panel={current} />}
               </Suspense>
-            </AdministratorContext.Provider>
+            </TablePreferencesProvider>
         </main>
       </div>
     </div>

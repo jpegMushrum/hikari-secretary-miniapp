@@ -36,7 +36,7 @@ export default function AIPage() {
       void client.invalidateQueries({ queryKey: ['ai-settings'] })
     },
   })
-  const list = useList<AIJob>('/ai/history', { sort: 'scheduled_for', order: 'desc' }, ['status'])
+  const list = useList<AIJob>('/ai/history', { table: 'admin_ai', sort: 'scheduled_for', order: 'desc' }, ['status'])
   const pendingControls = useIsFetching({
     predicate: q => q.state.status === 'pending' &&
       (q.queryKey[0] === 'ai-latest' || q.queryKey[0] === '/ai/automation'),
@@ -155,7 +155,7 @@ export default function AIPage() {
           onChange={(v) => list.set('status', v)}
         />
       </div>
-      <DataTable name="История тем" columns={columns} list={list} />
+      <DataTable columns={columns} list={list} />
     </>
   )
 }

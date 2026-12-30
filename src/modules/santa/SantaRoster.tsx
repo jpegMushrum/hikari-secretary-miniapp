@@ -1,19 +1,14 @@
 import { useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { DataTable } from '../../shared/table'
+import { DataTable, useLocalList } from '../../shared/table'
 import { attendanceLabels, giftLabels, type AdminView, type Participant } from './model'
 import './santa-roster.css'
 
 export const statusLabel = { active: 'Участвует', excluded: 'Исключён', exit_requested: 'Запросил выход' }
-const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
 
 export function SantaRoster({ view, open, personName }: {
   view: AdminView; open: (p: Participant) => void; personName: (id: number) => string
 }) {
-  const [sort, setSort] = useState('name')
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc')
-  const [pageSize, setPageSize] = useState(10)
-  const [pageNumber, setPageNumber] = useState(1)
   const [showRecipients, setShowRecipients] = useState(false)
   const recipients = new Map(view.pairs.map(pair => [pair.giver_id, pair.recipient_id]))
   const rows = view.participants.map(person => {
@@ -37,12 +32,8 @@ export function SantaRoster({ view, open, personName }: {
     { accessorKey: 'gift', header: 'Готовность подарка' },
     { accessorKey: 'recipient', header: 'Подопечный' },
   ]
-  const sorted = rows.sort((a, b) => {
-    const compare = collator.compare(String(a[sort as Key]), String(b[sort as Key])) || a.id - b.id
-    return order === 'asc' ? compare : -compare
-  })
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize))
-  const page = Math.min(pageNumber, pages)
+  const list = useLocalList('admin_santa', rows, 'name',
+    (row, key) => String(row[key as Key]), (a, b) => a.id - b.id)
   return <>
     {view.season.confirmed && <p className="santa-roster-legend">
       <span className="santa-person-ready">Зелёный — подарок готов</span>
@@ -50,28 +41,12 @@ export function SantaRoster({ view, open, personName }: {
     </p>}
     {view.season.confirmed && <button type="button" className="text-button" aria-pressed={showRecipients}
       onClick={() => setShowRecipients(!showRecipients)}>{showRecipients ? 'Скрыть подопечных' : 'Показать подопечных'}</button>}
-    <DataTable<Row> name="Участники Тайного Санты" columns={columns}
+    <DataTable<Row> columns={columns}
     onRowClick={row => open(row.person)} rowClassName={({ person }) => {
       if (person.status === 'exit_requested') return 'santa-person-row santa-person-exit'
       if (person.status === 'active' && person.gift === 'ready') return 'santa-person-row santa-person-ready'
       return 'santa-person-row'
     }}
-    list={{
-      page, size: pageSize, sort, order,
-      query: { isFetching: false, isPending: false, data: {
-        items: sorted.slice((page - 1) * pageSize, page * pageSize),
-        page: { number: page, size: pageSize, total_items: rows.length, total_pages: pages },
-      } },
-      setSort: field => {
-        setOrder(field === sort && order === 'asc' ? 'desc' : 'asc')
-        setSort(field)
-        setPageNumber(1)
-      },
-      set: (field, value) => {
-        if (field === 'page') setPageNumber(Number(value))
-        else if (field === 'page_size') { setPageSize(Number(value)); setPageNumber(1) }
-      },
-      reset: () => { setSort('name'); setOrder('asc'); setPageNumber(1) },
-    }} />
+    list={list} />
   </>
 }

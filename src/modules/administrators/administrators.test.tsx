@@ -19,6 +19,7 @@ function mount(isAdmin: boolean, superadmin: boolean, path = '/admin/administrat
   const writes: unknown[] = []
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/dev/context') return json({ local: false })
+    if (url === '/api/v1/member/table-preferences') return json({ tables: {} })
     if (url === '/api/v1/member/me') return state.meStatus === 200 ? json(identity) : new Response(null, { status: state.meStatus })
     if (url.endsWith('/visibility')) return json({ visible: false })
     if (!identity.is_admin) return new Response(null, { status: 403 })

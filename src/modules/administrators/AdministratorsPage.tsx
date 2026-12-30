@@ -74,7 +74,7 @@ export default function AdministratorsPage() {
     },
   })
   const items = admins.data?.items ?? []
-  const list = useLocalList(items, 'name', (admin, field) => {
+  const list = useLocalList('admin_administrators', items, 'name', (admin, field) => {
     switch (field) {
       case 'username': return admin.username || String(admin.telegram_user_id)
       case 'role': return role(admin)
@@ -101,7 +101,7 @@ export default function AdministratorsPage() {
     {change.isSuccess && <p className="admin-success" role="status">{change.variables.method === 'PUT' ? 'Администратор добавлен.' : 'Права сняты.'}</p>}
     {admins.isPending ? <Loading /> : listError
       ? !dialog && listError
-      : <DataTable<AdminGrant> name="Администраторы" list={list} columns={[
+      : <DataTable<AdminGrant> list={list} columns={[
         { id: 'name', accessorFn: name, header: 'ФИО', enableHiding: false },
         { accessorKey: 'username', header: 'Telegram', cell: ({ row }) => <Contact user={row.original} /> },
         { id: 'role', accessorFn: role, header: 'Роль' },

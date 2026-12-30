@@ -15,7 +15,7 @@ type Item = {
 }
 export default function PublicationsPage() {
   const location = useLocation(),
-    list = useList<Item>('/publications', { sort: 'created_at', order: 'desc' }, ['status'])
+    list = useList<Item>('/publications', { table: 'admin_publications', sort: 'created_at', order: 'desc' }, ['status'])
   const [params, setParams] = useSearchParams()
   const showQueue = params.get('view') === 'reposts'
   const queue = useRepostQueue(showQueue)
@@ -85,7 +85,7 @@ export default function PublicationsPage() {
           ]}
         />
       </div>
-      <DataTable name="Публикации" columns={columns} list={list} />
+      <DataTable columns={columns} list={list} />
     </>
   )
 }

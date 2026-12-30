@@ -14,7 +14,7 @@ export default function FeedbackPage() {
   const scopedIds = ['event_id', 'author_id'].filter((key) =>
     /^\+?0*[1-9]\d*$/.test(params.get(key) || ''),
   )
-  const list = useList<Feedback>('/feedback', { sort: 'created_at', order: 'desc' }, [
+  const list = useList<Feedback>('/feedback', { table: 'admin_feedback', sort: 'created_at', order: 'desc' }, [
     'kind',
     'search',
     ...scopedIds,
@@ -100,7 +100,7 @@ export default function FeedbackPage() {
         onTo={value => list.set('to', value)}
         onReset={list.reset}
       />
-      <DataTable name="Отзывы" columns={columns} list={list} />
+      <DataTable columns={columns} list={list} />
     </>
   )
 }

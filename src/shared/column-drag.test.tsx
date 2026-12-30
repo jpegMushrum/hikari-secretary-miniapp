@@ -6,10 +6,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { DataTable, useList } from './table'
 
 function Fixture() {
-  const list = useList<{ a: string; b: string }>('/items', { sort: 'a' }, [])
+  const list = useList<{ a: string; b: string }>('/items', { table: 'admin_people', sort: 'a' }, [])
   return (
     <DataTable
-      name="Тест"
       columns={[
         { accessorKey: 'a', header: 'Первая' },
         { accessorKey: 'b', header: 'Вторая' },
@@ -119,7 +118,7 @@ it('keeps headers sortable, scrolls the menu at its edge and cancels the frame o
     fireEvent.pointerUp(grip, pointer)
     expect(frames.size).toBe(0)
     expect(screen.getAllByRole('columnheader')[0]).toBe(second)
-    expect(JSON.parse(localStorage.getItem('hikari.columns.0.Тест.order')!)).toEqual(['b', 'a'])
+    expect(JSON.parse(localStorage.getItem('hikari.columns.0.Участники.order')!)).toEqual(['b', 'a'])
     fireEvent.keyDown(grip, { key: 'ArrowUp' })
     expect(screen.getAllByRole('columnheader')[0]).toBe(first)
   } finally {
