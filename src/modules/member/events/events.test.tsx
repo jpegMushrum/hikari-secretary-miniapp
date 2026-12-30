@@ -404,7 +404,7 @@ it('shows the full registration count and a settings link for a private viewer',
   vi.stubGlobal('fetch', async () => json({ ...meeting, starts_at: '2099-01-01T10:00:00Z', registration_count: 7 }))
   mount('/events/5')
   await screen.findByText('Планируют прийти: 7')
-  expect(screen.getByRole('link', { name: 'настройках' }).getAttribute('href')).toBe('/settings')
+  expect(screen.getByRole('link', { name: '«Мой профиль»' }).getAttribute('href')).toBe('/profile')
   expect(screen.queryByRole('table')).toBeNull()
 })
 

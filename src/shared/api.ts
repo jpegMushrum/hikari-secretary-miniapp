@@ -1,5 +1,7 @@
 import { endWebSession, isWeb, prepareWebRequest } from './webSession'
 
+export const adminAccessDenied = 'hikari:admin-access-denied'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -19,6 +21,10 @@ export class ApiError extends Error {
                 : 'Не удалось получить ответ сервера. Попробуйте ещё раз.',
     )
   }
+}
+
+export function isAccessError(error: Error | null) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403)
 }
 
 type TelegramApp = {
@@ -63,6 +69,7 @@ async function request(scope: 'admin' | 'member' | 'auth', path: string, options
   }
   if (!response.ok) {
     if (web && response.status === 401) endWebSession()
+    if (scope === 'admin' && response.status === 403) window.dispatchEvent(new Event(adminAccessDenied))
     const payload = await response.json().catch(() => ({}))
     throw new ApiError(response.status, payload.error ?? 'unknown')
   }
@@ -103,10 +110,16 @@ export type Page<T> = {
   page: { number: number; size: number; total_items: number; total_pages: number }
 }
 export type Administrator = {
+  is_superadmin: boolean
   telegram_id: number
   first_name: string
   last_name: string
   username: string
+}
+export type Account = Pick<Person, 'telegram_user_id' | 'display_name' | 'full_name' | 'username'>
+export type AdminGrant = Account & {
+  is_superadmin: boolean
+  granted_at: string | null
 }
 export type Person = {
   id: number

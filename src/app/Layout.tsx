@@ -1,11 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Link, matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { Link, matchPath, Navigate, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Menu } from 'lucide-react'
 import clubLogo from './hikari-logo.svg'
 import { modules, memberModules } from './modules'
 import { hikariRelease, version } from '../../package.json'
-import { memberApi, type MemberIdentity } from '../shared/api'
+import { adminAccessDenied, isAccessError, memberApi, type MemberIdentity } from '../shared/api'
 import { ErrorState, Loading } from '../shared/components'
 import { TelegramMentions } from '../shared/TelegramLink'
 import { AdministratorContext } from '../shared/table'
@@ -18,33 +18,74 @@ import { Countdown } from '../shared/Countdown'
 import { useMascotVisibility } from '../modules/mascot/model'
 import { SectionUpdateVisit, useSectionUpdates } from './sectionUpdates'
 
-export default function Layout() {
+export default function Layout({ standalone = false }: { standalone?: boolean }) {
+  const client = useQueryClient()
+  const location = useLocation()
+  const adminRoute = useMatch('/admin/*')
+  useEffect(() => {
+    if (isWeb()) return
+    const tg = window.Telegram?.WebApp
+    tg?.ready?.()
+    tg?.expand?.()
+  }, [])
+  const me = useQuery({
+    queryKey: ['member', 'me'],
+    queryFn: ({ signal }) => memberApi<MemberIdentity>('/me', { signal }),
+    retry: false,
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 60_000,
+  })
+  const { refetch } = me
+  useEffect(() => {
+    const refresh = () => void refetch({ cancelRefetch: false })
+    window.addEventListener(adminAccessDenied, refresh)
+    return () => window.removeEventListener(adminAccessDenied, refresh)
+  }, [refetch])
+  const previous = useRef(me.data)
+  useEffect(() => {
+    const before = previous.current
+    previous.current = me.data
+    if (before?.is_admin && !me.data?.is_admin) {
+      // Older admin query keys predate the member namespace.
+      client.removeQueries({ predicate: ({ queryKey: [key, scope] }) =>
+        key !== 'member' && scope !== 'member' && key !== 'environment' && key !== 'local-inbox' })
+      client.getMutationCache().clear()
+    } else if (before?.is_superadmin && !me.data?.is_superadmin) {
+      client.removeQueries({ queryKey: ['/administrators'] })
+    }
+  }, [client, me.data])
+  if (me.isPending) return <main className="page-content"><Loading /></main>
+  if (me.isLoadingError || (me.isRefetchError && isAccessError(me.error))) {
+    return <main className="page-content"><ErrorState error={me.error} retry={() => void refetch()} /></main>
+  }
+  const home = me.data.is_admin ? '/admin/events' : '/events'
+  const restricted = adminRoute && modules.some(m => m.superadminOnly && matchPath(m.path, adminRoute.pathname))
+  if (location.pathname === '/' || (adminRoute && !me.data.is_admin) || (restricted && !me.data.is_superadmin)) {
+    return <Navigate to={home} replace />
+  }
+  if (standalone) return <Outlet />
+  return <ClubLayout me={me.data} adminMode={!!adminRoute} home={home} />
+}
+
+function ClubLayout({ me, adminMode, home }: { me: MemberIdentity; adminMode: boolean; home: string }) {
   const [open, setOpen] = useState(false)
   const aside = useRef<HTMLElement>(null),
     menuButton = useRef<HTMLButtonElement>(null)
   const location = useLocation(),
     navigate = useNavigate()
-  const me = useQuery({
-    queryKey: ['member', 'me'],
-    queryFn: ({ signal }) => memberApi<MemberIdentity>('/me', { signal }),
-    retry: false,
-  })
-  const adminPath = !!matchPath({ path: '/admin', end: false }, location.pathname)
-  const adminMode = !!me.data?.is_admin && adminPath
-  const checkSeasons = !!me.data && (!adminPath || adminMode)
-  const santa = useSantaVisibility(adminMode, checkSeasons)
-  const mascot = useMascotVisibility(adminMode, checkSeasons)
+  const santa = useSantaVisibility(adminMode, true)
+  const mascot = useMascotVisibility(adminMode, true)
   const seasons = { santa: santa.data, mascot: mascot.data }
   const navigation = (adminMode ? modules : memberModules).filter(m =>
-    m.id === 'santa' || m.id === 'mascot' ? seasons[m.id]?.visible : true)
+    (!m.superadminOnly || me.is_superadmin) &&
+    (m.id === 'santa' || m.id === 'mascot' ? seasons[m.id]?.visible : true))
   const unvisited = navigation.filter(m => !adminMode && (m.id === 'santa' || m.id === 'mascot') && seasons[m.id]?.unvisited)
-  const unread = useSectionUpdates(adminPath ? undefined : me.data?.telegram_id, navigation)
+  const unread = useSectionUpdates(adminMode ? undefined : me.telegram_id, navigation)
   const hasMenuBadge = unread.length > 0 || unvisited.length > 0
   const current = navigation.find((m) =>
     (m.roots || [m.path]).some((path) => matchPath({ path, end: false }, location.pathname)),
   )
   const parentSection = current && !matchPath(current.path, location.pathname) ? current : undefined
-  const home = me.data?.is_admin ? '/admin/events' : '/events'
   const environment = useQuery({
     queryKey: ['environment'],
     enabled: !isWeb(),
@@ -65,8 +106,6 @@ export default function Layout() {
   useEffect(() => {
     if (isWeb()) return
     const tg = window.Telegram?.WebApp
-    tg?.ready?.()
-    tg?.expand?.()
     const back = () => {
       const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
       if (modal) {
@@ -116,10 +155,6 @@ export default function Layout() {
       document.removeEventListener('keydown', key)
     }
   }, [open])
-  if (me.isPending) return <main className="page-content"><Loading /></main>
-  if (me.error) return <main className="page-content"><ErrorState error={me.error} retry={() => void me.refetch()} /></main>
-  if (location.pathname === '/' || (adminPath && !adminMode)) return <Navigate to={home} replace />
-
   const drawerToggle = (
     <button
       ref={menuButton}
@@ -180,17 +215,17 @@ export default function Layout() {
             <span className="dev-label">Локальный стенд</span>
             <LocalProfiles profiles={environment.data.profiles ?? []} />
           </>}
-          {me.data.is_admin && (
+          {me.is_admin && (
             <Link className="nav-item" to={adminMode ? '/events' : '/admin/events'}>
               <ArrowLeftRight size={20} strokeWidth={1.7} />
               {adminMode ? 'Режим участника' : 'Режим администратора'}
             </Link>
           )}
-          {isWeb() && <WebMenu bot={me.data.bot_username} />}
+          {isWeb() && <WebMenu bot={me.bot_username} />}
           <p className="release-caption">
-            {me.data.support_admin_username && (
+            {me.support_admin_username && (
               <span className="support-contact">
-                Поддержка: <TelegramMentions text={'@' + me.data.support_admin_username} />
+                Поддержка: <TelegramMentions text={'@' + me.support_admin_username} />
               </span>
             )}
             Hikari Secretary ·{' '}
@@ -201,10 +236,10 @@ export default function Layout() {
             Бот {hikariRelease.bot} · Backend {hikariRelease.backend} · Miniapp {version}
           </p>
           <div className="identity">
-            <span className="avatar">{me.data?.first_name?.slice(0, 1) || 'H'}</span>
+            <span className="avatar">{me.first_name?.slice(0, 1) || 'H'}</span>
             <div>
-              <strong>{me.data?.first_name || 'Hikari'}</strong>
-              <small>{adminMode ? 'Администратор' : 'Участник'}</small>
+              <strong>{me.first_name || 'Hikari'}</strong>
+              <small>{adminMode ? (me.is_superadmin ? 'Суперадминистратор' : 'Администратор') : 'Участник'}</small>
             </div>
           </div>
         </div>
@@ -222,12 +257,12 @@ export default function Layout() {
         )}
         <main id="main-content" className="page-content">
             {!parentSection && drawerToggle}
-            <AdministratorContext.Provider value={me.data.telegram_id}>
+            <AdministratorContext.Provider value={me.telegram_id}>
               <Suspense fallback={<Loading />}>
                 <Outlet context={{ local: environment.data?.local === true }} />
                 {current?.updateVersion && unread.includes(current.id) &&
                   matchPath(current.path, location.pathname) &&
-                  <SectionUpdateVisit user={me.data.telegram_id} panel={current} />}
+                  <SectionUpdateVisit user={me.telegram_id} panel={current} />}
               </Suspense>
             </AdministratorContext.Provider>
         </main>

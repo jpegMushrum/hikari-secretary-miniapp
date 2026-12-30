@@ -181,6 +181,39 @@ export function useList<T>(
   }
 }
 
+const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
+
+// For small collections returned in full by the API.
+export function useLocalList<T>(items: T[], initial: string, value: (item: T, field: string) => string) {
+  const [sort, setSort] = useState(initial)
+  const [order, setOrder] = useState('asc')
+  const [size, setSize] = useState(10)
+  const [current, setCurrent] = useState(1)
+  const pages = Math.max(1, Math.ceil(items.length / size))
+  const page = Math.min(current, pages)
+  const sorted = [...items].sort((a, b) => {
+    const result = collator.compare(value(a, sort), value(b, sort))
+    return order === 'asc' ? result : -result
+  })
+  return {
+    page, size, sort, order,
+    query: { isFetching: false, isPending: false, data: {
+      items: sorted.slice((page - 1) * size, page * size),
+      page: { number: page, size, total_items: items.length, total_pages: pages },
+    } },
+    setSort: (field: string) => {
+      setOrder(field === sort && order === 'asc' ? 'desc' : 'asc')
+      setSort(field)
+      setCurrent(1)
+    },
+    set: (field: string, text: string) => {
+      if (field === 'page') setCurrent(Number(text))
+      if (field === 'page_size') { setSize(Number(text)); setCurrent(1) }
+    },
+    reset: () => { setSort(initial); setOrder('asc'); setCurrent(1) },
+  }
+}
+
 export function DataTable<T>({
   name,
   columns,

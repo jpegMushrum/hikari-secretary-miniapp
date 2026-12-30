@@ -3,14 +3,14 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import SettingsPage from './SettingsPage'
+import ProfilePage from '../member/ProfilePage'
 import { initializeFontPreset } from './fontPreset'
 import { initializeTheme } from './theme'
 
 function mount(client = new QueryClient(), fetcher = async (_url: string, _options: RequestInit) =>
-  new Response(JSON.stringify({ show_in_event_lists: false }))) {
+  new Response(JSON.stringify({ show_in_event_lists: false, feedback_enabled: true }))) {
   vi.stubGlobal('fetch', fetcher)
-  return render(<QueryClientProvider client={client}><SettingsPage /></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><ProfilePage /></QueryClientProvider>)
 }
 
 afterEach(() => {

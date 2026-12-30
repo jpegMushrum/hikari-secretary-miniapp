@@ -48,9 +48,12 @@ function start() {
           <HistoryRouter history={history}>
             <Session>
               <Routes>
-                <Route path="/admin/mascot/screen" element={<React.Suspense><MascotScreen /></React.Suspense>} />
+                <Route element={<Layout standalone />}>
+                  <Route path="/admin/mascot/screen" element={<React.Suspense><MascotScreen /></React.Suspense>} />
+                </Route>
                 <Route element={<Layout />}>
                   <Route path="/admin" element={<Navigate to="/admin/events" replace />} />
+                  <Route path="/settings" element={<Navigate to="/profile" replace />} />
                   <Route index element={null} />
                   {[...modules, ...memberModules].map((m) => (
                     <Route key={m.path} path={m.path} element={<m.component />} />

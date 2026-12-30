@@ -37,10 +37,15 @@
   accent-color: var(--button);
 }
 .member-preference {
+  min-width: 0;
   margin-top: 1.75rem;
   padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
 }
+.member-preference legend { font-size: 1rem; }
+.member-preference small { color: var(--muted); }
+.member-preference [aria-checked=true] small,
+.member-profile [role=status].muted { color: var(--positive); }
+.member-preference > small + button { margin-top: 1.25rem; }
 .member-preference > button {
   display: flex;
   align-items: center;

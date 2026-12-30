@@ -44,15 +44,6 @@
   border-radius: 50%;
 }
 .settings-switch[aria-checked='true'] .settings-track::after { transform: translateX(16px); }
-.settings-group .settings-switch:disabled {
-  opacity: 1;
-  cursor: progress;
-}
-.settings-group .settings-switch[aria-checked='true'] .settings-track {
-  background-color: var(--button);
-  border-color: var(--button);
-  color: #fff;
-}
 @media (prefers-reduced-motion: no-preference) {
   .settings-track { transition: background-color .15s ease-out, border-color .15s ease-out; }
   .settings-track::after { transition: transform .15s ease-out; }

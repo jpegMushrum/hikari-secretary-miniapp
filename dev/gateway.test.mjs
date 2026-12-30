@@ -85,6 +85,7 @@ test('gateway confines proxying to local app requests and replaces client creden
   assert.equal((await call('/internal/dev/santa-notifications/1')).status, 404)
   assert.equal((await call('/api/v1/member/feedback/8', {}, 'DELETE')).status, 200)
   assert.equal((await call('/api/v1/member/profile', {}, 'PATCH')).status, 200)
+  assert.equal((await call('/api/v1/admin/administrators/42', {}, 'DELETE')).status, 200)
   assert.equal((await call('/api/v1/admin/events/8', {}, 'DELETE')).status, 404)
   assert.equal((await call('/api/v1/member/%2e%2e/admin/me')).status, 404)
 })

@@ -1,0 +1,31 @@
+.administrators-heading {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.administrators-heading .button {
+  white-space: normal;
+}
+.admin-success {
+  color: var(--positive);
+  margin-bottom: 1rem;
+}
+.admin-lookup .search {
+  width: 100%;
+}
+.admin-lookup ul {
+  padding: 0;
+  list-style: none;
+}
+.admin-lookup li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.admin-contact small {
+  display: block;
+  margin-top: .25rem;
+}

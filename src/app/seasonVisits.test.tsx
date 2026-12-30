@@ -34,7 +34,7 @@ function server() {
   return { visits, state }
 }
 
-function mount(path: string, settings: ReactNode = <h1>Настройки участника</h1>) {
+function mount(path: string, profile: ReactNode = <h1>Мой профиль</h1>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const rendered = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Routes>
     <Route element={<Layout />}>
@@ -42,7 +42,7 @@ function mount(path: string, settings: ReactNode = <h1>Настройки уча
       <Route path="/events/:id" element={<h1>Встреча</h1>} />
       <Route path="/admin/feedback" element={<h1>Все отзывы</h1>} />
       <Route path="/admin/feedback/:id" element={<h1>Отзыв</h1>} />
-      <Route path="/settings" element={settings} />
+      <Route path="/profile" element={profile} />
       <Route path="/santa" element={<MemberSanta />} />
       <Route path="/mascot" element={<MemberMascot />} />
       <Route path="/admin/santa" element={<h1>Панель администратора</h1>} />
@@ -87,9 +87,9 @@ it('marks only the participant panel opened, remembers it on reload and shows a 
   const second = mount('/mascot')
   await waitFor(() => expect(visits).toEqual(['santa1', 'mascot2']))
   expect(dot(await navLink(/Тайный Санта/))).toBeNull()
-  const settings = await navLink(/Настройки/)
-  expect(within(settings).getByRole('img', { name: 'Обновление раздела' })).toBeTruthy()
-  await userEvent.click(settings)
+  const profile = await navLink(/Мой профиль/)
+  expect(within(profile).getByRole('img', { name: 'Обновление раздела' })).toBeTruthy()
+  await userEvent.click(profile)
   await screen.findByRole('button', { name: 'Открыть меню' })
   second.unmount()
   state.mascotID = 3
@@ -112,23 +112,23 @@ it('marks the Santa update even if the participant has already opened this seaso
 
 it('marks a release only once its panel has loaded, independently of other users and earlier releases', async () => {
   const { state } = server()
-  localStorage.setItem('hikari.panelVisit.1.settings.0.4.3', '1')
+  localStorage.setItem('hikari.panelVisit.1.profile.0.4.10', '1')
   let finish!: () => void
   const loaded = new Promise<void>(resolve => { finish = resolve })
-  const Panel = lazy(async () => { await loaded; return { default: () => <h1>Настройки участника</h1> } })
-  const first = mount('/SETTINGS/', <Panel />)
-  const settings = await navLink(/Настройки/)
-  expect(within(settings).getByRole('img')).toBeTruthy()
+  const Panel = lazy(async () => { await loaded; return { default: () => <h1>Мой профиль</h1> } })
+  const first = mount('/PROFILE/', <Panel />)
+  const profile = await navLink(/Мой профиль/)
+  expect(within(profile).getByRole('img')).toBeTruthy()
   await act(async () => { finish(); await loaded })
-  await screen.findByRole('heading', { name: 'Настройки участника' })
-  await waitFor(() => expect(within(settings).queryByRole('img')).toBeNull())
+  await screen.findByRole('heading', { name: 'Мой профиль' })
+  await waitFor(() => expect(within(profile).queryByRole('img')).toBeNull())
   first.unmount()
   const second = mount('/events')
-  expect(within(await navLink(/Настройки/)).queryByRole('img')).toBeNull()
+  expect(within(await navLink(/Мой профиль/)).queryByRole('img')).toBeNull()
   second.unmount()
   state.userID = 2
   mount('/events')
-  expect(within(await navLink(/Настройки/)).getByRole('img')).toBeTruthy()
+  expect(within(await navLink(/Мой профиль/)).getByRole('img')).toBeTruthy()
 })
 
 it('remembers visits for the session when browser storage is blocked', async () => {
@@ -136,11 +136,11 @@ it('remembers visits for the session when browser storage is blocked', async () 
   state.userID = 99
   const blocked = () => { throw new Error('Storage disabled') }
   vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked })
-  const first = mount('/settings')
-  await screen.findByRole('heading', { name: 'Настройки участника' })
+  const first = mount('/profile')
+  await screen.findByRole('heading', { name: 'Мой профиль' })
   first.unmount()
   mount('/events')
-  expect(within(await navLink(/Настройки/)).queryByRole('img')).toBeNull()
+  expect(within(await navLink(/Мой профиль/)).queryByRole('img')).toBeNull()
 })
 
 it('retains the indicator after an unavailable page or failed write and retries on refresh', async () => {

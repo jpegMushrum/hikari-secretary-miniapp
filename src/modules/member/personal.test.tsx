@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -14,7 +14,7 @@ const saved = () => new Response(null, { status: 204 })
 
 function mount(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
       <Routes><Route element={<Layout />}>
         <Route index element={null} />
@@ -25,6 +25,7 @@ function mount(path: string) {
       </Route></Routes>
     </MemoryRouter></QueryClientProvider>,
   )
+  return client
 }
 function apiAs(isAdmin: boolean, respond?: (url: string, options: RequestInit) => Response | Promise<Response>, support?: string) {
   vi.stubGlobal('fetch', async (url: string, options: RequestInit = {}) => {
@@ -46,7 +47,7 @@ it('opens the admin homepage for admins and switches to the same identity in par
   await user.click(screen.getByRole('link', { name: 'Режим участника' }))
   await screen.findByRole('heading', { name: 'Список встреч участника' })
   expect(screen.getByRole('link', { name: '@support_admin' }).getAttribute('href')).toBe('https://t.me/support_admin')
-  expect(screen.getByRole('link', { name: /Настройки/ }).getAttribute('href')).toBe('/settings')
+  expect(screen.queryByRole('link', { name: /Настройки/ })).toBeNull()
   const profileLink = screen.getByRole('link', { name: /^Мой профиль/ })
   expect(profileLink.getAttribute('href')).toBe('/profile')
   expect(within(profileLink).getByRole('img', { name: 'Обновление раздела' })).toBeTruthy()
@@ -76,17 +77,48 @@ it('saves notification preference on an empty profile and explicitly saves the t
   })
   mount('/profile')
   const user = userEvent.setup()
-  const toggle = await screen.findByRole('switch')
+  const toggle = await screen.findByRole('switch', { name: /Предлагать оставить отзыв/ })
   await user.click(toggle)
-  await screen.findByText('Выключено')
+  await screen.findByRole('switch', { name: /Предлагать оставить отзыв/, checked: false })
   await user.type(screen.getByRole('textbox', { name: 'ФИО' }), 'Ирина Иванова')
   await user.click(screen.getByRole('checkbox', { name: 'Я гражданин РФ' }))
-  await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }))
-  await screen.findByText('Профиль сохранён')
+  const visibility = /Показывать меня в списках участников/
+  await user.click(screen.getByRole('switch', { name: visibility }))
+  await screen.findByRole('switch', { name: visibility, checked: true })
   expect(writes).toEqual([
     ['PATCH', { feedback_enabled: false }],
+    ['PATCH', { show_in_event_lists: true }],
+  ])
+  expect(screen.getByDisplayValue('Ирина Иванова')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }))
+  await screen.findByText('Профиль сохранён')
+  expect(writes.slice(2)).toEqual([
     ['PUT', { full_name: 'Ирина Иванова', is_itmo_student: false, is_russian_citizen: true }],
   ])
+})
+
+it('keeps unsaved profile fields when a refresh fails and is retried', async () => {
+  let status = 200
+  apiAs(false, url => {
+    if (url !== '/api/v1/member/profile') throw new Error(url)
+    return status === 200 ? json({ full_name: '', feedback_enabled: true, show_in_event_lists: false })
+      : new Response(null, { status })
+  })
+  const client = mount('/profile')
+  const actor = userEvent.setup()
+  await actor.type(await screen.findByRole('textbox', { name: 'ФИО' }), 'Ирина Иванова')
+  const refresh = () => act(() => client.refetchQueries({ queryKey: ['member', 'profile'] }))
+  status = 503
+  await refresh()
+  const retry = await screen.findByRole('button', { name: 'Повторить' })
+  expect(screen.getByDisplayValue('Ирина Иванова')).toBeTruthy()
+  status = 200
+  await actor.click(retry)
+  expect(screen.getByDisplayValue('Ирина Иванова')).toBeTruthy()
+  status = 401
+  await refresh()
+  await screen.findByText(/Сессия истекла/)
+  expect(screen.queryByRole('textbox', { name: 'ФИО' })).toBeNull()
 })
 
 it('sends general feedback and only deletes the selected review after confirmation', async () => {
